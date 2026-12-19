@@ -1,0 +1,2537 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>童軍時間線 Scout-TimeLine（測試連線版）</title>
+  <style>
+    :root {
+      --bg: #f6f2e8;
+      --bg-accent: #ece5d4;
+      --surface: #ffffff;
+      --surface-soft: #faf7f0;
+      --pine: #1e4d3b;
+      --pine-dark: #143629;
+      --pine-light: #e5efe9;
+      --amber: #b87a24;
+      --gold: #e6b34b;
+      --gold-soft: #fdf4dc;
+      --ok: #1f7a53;
+      --ok-soft: #e6f5ee;
+      --bad: #b93f3b;
+      --bad-soft: #fcebe9;
+      --ink: #1e293b;
+      --muted: #5b6573;
+      --border: #ddd5c3;
+      --shadow: 0 6px 20px rgba(30, 50, 40, 0.08);
+      --radius: 14px;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, -apple-system, sans-serif;
+      background:
+        radial-gradient(circle at 12% 10%, rgba(230, 179, 75, 0.14), transparent 35%),
+        radial-gradient(circle at 88% 85%, rgba(30, 77, 59, 0.10), transparent 40%),
+        var(--bg);
+      color: var(--ink);
+      min-height: 100vh;
+      line-height: 1.5;
+    }
+
+    button, input, select { font-family: inherit; }
+
+    .container {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 16px;
+    }
+
+    .topbar {
+      background: var(--pine);
+      color: #fff;
+      padding: 12px 18px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.12);
+      position: sticky;
+      top: 0;
+      z-index: 50;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 800;
+      font-size: 1.1rem;
+      letter-spacing: 0.02em;
+    }
+    .brand-badge {
+      background: rgba(230, 179, 75, 0.22);
+      color: #fde4a1;
+      border: 1px solid rgba(230, 179, 75, 0.5);
+      font-size: 0.72rem;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-weight: 700;
+    }
+
+    .status-strip {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      font-size: 0.84rem;
+    }
+    .dot {
+      display: inline-block;
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: #94a3b8;
+      margin-right: 5px;
+      vertical-align: middle;
+    }
+    .dot.ok { background: #34d399; box-shadow: 0 0 0 3px rgba(52, 211, 153, 0.25); }
+    .dot.warn { background: #fbbf24; }
+    .dot.bad { background: #f87171; }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      background: rgba(255, 255, 255, 0.14);
+      color: #fff;
+    }
+    .pill-light {
+      background: var(--bg-accent);
+      color: var(--ink);
+    }
+    .pill-pine { background: var(--pine-light); color: var(--pine-dark); }
+    .pill-gold { background: var(--gold-soft); color: #8c5a0d; }
+    .pill-ok { background: var(--ok-soft); color: var(--ok); }
+    .pill-bad { background: var(--bad-soft); color: var(--bad); }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px;
+      box-shadow: var(--shadow);
+      margin-bottom: 16px;
+    }
+    .card-soft {
+      background: var(--surface-soft);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px;
+    }
+
+    h1, h2, h3 { margin: 0 0 10px; line-height: 1.3; }
+    h1 { font-size: 1.65rem; color: var(--pine-dark); }
+    h2 { font-size: 1.25rem; color: var(--pine-dark); }
+    h3 { font-size: 1.02rem; color: var(--ink); }
+    .muted { color: var(--muted); font-size: 0.9rem; }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      border: none;
+      border-radius: 10px;
+      padding: 10px 16px;
+      font-weight: 700;
+      font-size: 0.94rem;
+      cursor: pointer;
+      transition: transform 0.08s ease, background 0.15s ease, opacity 0.15s ease;
+    }
+    .btn:active { transform: translateY(1px); }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-primary { background: var(--pine); color: #fff; }
+    .btn-primary:hover:not(:disabled) { background: var(--pine-dark); }
+    .btn-amber { background: var(--amber); color: #fff; }
+    .btn-amber:hover:not(:disabled) { background: #9c651c; }
+    .btn-outline {
+      background: #fff;
+      color: var(--pine-dark);
+      border: 1.5px solid var(--border);
+    }
+    .btn-outline:hover:not(:disabled) { border-color: var(--pine); background: var(--pine-light); }
+    .btn-danger { background: var(--bad-soft); color: var(--bad); border: 1px solid #f2b7b5; }
+    .btn-danger:hover:not(:disabled) { background: #f8d4d2; }
+    .btn-sm { padding: 6px 11px; font-size: 0.82rem; border-radius: 8px; }
+    .btn-lg { padding: 13px 22px; font-size: 1.04rem; }
+    .btn-block { width: 100%; }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 16px;
+    }
+    @media (max-width: 760px) {
+      .grid-2 { grid-template-columns: 1fr; }
+    }
+
+    .join-focus {
+      order: -1;
+      border: 2.5px solid var(--amber);
+      box-shadow: 0 0 0 4px rgba(230, 179, 75, 0.25), var(--shadow);
+    }
+
+    label {
+      display: block;
+      font-size: 0.86rem;
+      font-weight: 700;
+      color: var(--pine-dark);
+      margin-bottom: 5px;
+    }
+    input[type="text"], input[type="number"], select {
+      width: 100%;
+      padding: 10px 12px;
+      border: 1.5px solid var(--border);
+      border-radius: 10px;
+      font-size: 1rem;
+      background: #fff;
+      color: var(--ink);
+    }
+    input:focus, select:focus {
+      outline: none;
+      border-color: var(--pine);
+      box-shadow: 0 0 0 3px rgba(30, 77, 59, 0.14);
+    }
+    .code-input {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 1.3rem !important;
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+      text-align: center;
+      font-weight: 800;
+    }
+
+    .room-code-big {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 2.3rem;
+      font-weight: 900;
+      letter-spacing: 0.18em;
+      color: var(--pine-dark);
+      background: var(--gold-soft);
+      border: 2px dashed var(--amber);
+      padding: 8px 18px;
+      border-radius: 12px;
+      display: inline-block;
+    }
+
+    /* QR Code UI */
+    .lobby-layout {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 20px;
+      align-items: flex-start;
+    }
+    .lobby-teams-col {
+      flex: 1;
+      min-width: 260px;
+    }
+    .qr-panel {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      padding: 14px;
+      width: 224px;
+      max-width: 100%;
+      background: var(--surface-soft);
+      border: 1.5px solid var(--border);
+      border-radius: 14px;
+      flex-shrink: 0;
+      text-align: center;
+    }
+    @media (max-width: 640px) {
+      .qr-panel { width: 100%; }
+    }
+    .qr-box {
+      width: 184px;
+      height: 184px;
+      background: #fff;
+      padding: 6px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      cursor: zoom-in;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 3px 10px rgba(0, 0, 0, 0.06);
+      transition: transform 0.12s ease;
+    }
+    .qr-box:hover { transform: scale(1.03); }
+    .qr-box svg, .qr-modal-svg svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+    .qr-url-text {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.72rem;
+      color: var(--muted);
+      word-break: break-all;
+      line-height: 1.35;
+    }
+    .qr-modal {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 20, 0.80);
+      z-index: 200;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+    .qr-modal-card {
+      background: #fff;
+      border-radius: 20px;
+      padding: 24px;
+      max-width: 480px;
+      width: 100%;
+      text-align: center;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.38);
+    }
+    .qr-modal-svg {
+      width: min(72vw, 360px);
+      height: min(72vw, 360px);
+      margin: 12px auto;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 8px;
+      background: #fff;
+    }
+
+    .color-row {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-top: 4px;
+    }
+    .color-swatch {
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      border: 2px solid transparent;
+      cursor: pointer;
+    }
+    .color-swatch.selected {
+      border-color: var(--ink);
+      box-shadow: 0 0 0 3px #fff inset;
+      transform: scale(1.08);
+    }
+
+    .alert {
+      border-radius: 10px;
+      padding: 11px 14px;
+      font-size: 0.9rem;
+      margin-bottom: 14px;
+      border: 1px solid transparent;
+    }
+    .alert-bad { background: var(--bad-soft); color: #7f2320; border-color: #f2b7b5; }
+    .alert-ok { background: var(--ok-soft); color: #16593d; border-color: #a6dfc5; }
+    .alert-warn { background: var(--gold-soft); color: #7a4c08; border-color: #f0d08a; }
+
+    .team-list {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+      gap: 10px;
+    }
+    .team-chip {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 10px 12px;
+      border: 1.5px solid var(--border);
+      border-radius: 12px;
+      background: #fff;
+    }
+    .team-chip.active {
+      border-color: var(--amber);
+      background: var(--gold-soft);
+      box-shadow: 0 0 0 3px rgba(230, 179, 75, 0.25);
+    }
+    .team-dot {
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    /* Timeline Rail */
+    .timeline-wrap {
+      overflow-x: auto;
+      padding: 14px 4px 18px;
+      -webkit-overflow-scrolling: touch;
+    }
+    .timeline-rail {
+      display: inline-flex;
+      align-items: stretch;
+      gap: 8px;
+      min-width: 100%;
+      padding: 4px;
+    }
+    .tl-card {
+      width: 162px;
+      flex-shrink: 0;
+      background: #fff;
+      border: 2px solid var(--pine);
+      border-radius: 14px;
+      padding: 12px 10px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.06);
+      position: relative;
+    }
+    .tl-card.newest {
+      border-color: var(--amber);
+      background: #fffbf0;
+      box-shadow: 0 0 0 4px rgba(230, 179, 75, 0.28);
+    }
+    .tl-year {
+      font-size: 1.55rem;
+      font-weight: 900;
+      color: var(--pine-dark);
+      line-height: 1.1;
+    }
+    .tl-date {
+      font-size: 0.74rem;
+      color: var(--amber);
+      font-weight: 700;
+      margin-bottom: 6px;
+    }
+    .tl-title {
+      font-size: 0.92rem;
+      font-weight: 700;
+      color: var(--ink);
+      margin-bottom: 6px;
+    }
+    .tl-meta {
+      font-size: 0.72rem;
+      color: var(--muted);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 4px;
+    }
+
+    .gap-btn {
+      width: 44px;
+      min-width: 44px;
+      flex-shrink: 0;
+      border: 2px dashed var(--amber);
+      background: rgba(230, 179, 75, 0.12);
+      color: #8c5a0d;
+      border-radius: 12px;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.74rem;
+      font-weight: 800;
+      padding: 6px 2px;
+      transition: all 0.15s ease;
+    }
+    .gap-btn:hover {
+      background: rgba(230, 179, 75, 0.28);
+      transform: scale(1.03);
+    }
+    .gap-btn.selected {
+      background: var(--pine);
+      border-style: solid;
+      border-color: var(--pine-dark);
+      color: #fff;
+      width: 58px;
+      min-width: 58px;
+      box-shadow: 0 4px 12px rgba(30, 77, 59, 0.3);
+    }
+
+    /* Hand Cards */
+    .hand-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
+      gap: 12px;
+    }
+    .hand-card {
+      background: #fff;
+      border: 2px solid var(--border);
+      border-radius: 14px;
+      padding: 14px 12px;
+      cursor: pointer;
+      text-align: left;
+      transition: all 0.14s ease;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      position: relative;
+    }
+    .hand-card:hover:not(:disabled) {
+      border-color: var(--pine);
+      transform: translateY(-2px);
+    }
+    .hand-card.selected {
+      border-color: var(--amber);
+      background: var(--gold-soft);
+      box-shadow: 0 0 0 3px rgba(230, 179, 75, 0.3);
+      transform: translateY(-3px);
+    }
+    .hand-card:disabled { cursor: default; opacity: 0.85; }
+    .hc-icon { font-size: 1.55rem; }
+    .hc-title { font-size: 0.98rem; font-weight: 800; color: var(--ink); }
+    .hc-hint { font-size: 0.78rem; color: var(--muted); }
+    .hc-mystery {
+      margin-top: auto;
+      font-size: 0.75rem;
+      font-weight: 700;
+      color: var(--amber);
+      background: rgba(230, 179, 75, 0.16);
+      padding: 3px 8px;
+      border-radius: 6px;
+      display: inline-block;
+      align-self: flex-start;
+    }
+
+    .turn-banner {
+      border-radius: 14px;
+      padding: 14px 18px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 16px;
+      font-weight: 700;
+    }
+    .turn-banner.mine {
+      background: linear-gradient(135deg, #1e4d3b, #2c6e54);
+      color: #fff;
+      box-shadow: 0 6px 18px rgba(30, 77, 59, 0.25);
+    }
+    .turn-banner.wait {
+      background: var(--bg-accent);
+      color: var(--ink);
+    }
+    .turn-banner.tiebreaker {
+      background: linear-gradient(135deg, #9c4a12, #c97a16);
+      color: #fff;
+    }
+    .timer-box {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 1.25rem;
+      font-weight: 900;
+      padding: 4px 12px;
+      border-radius: 10px;
+      background: rgba(0, 0, 0, 0.16);
+    }
+    .timer-box.urgent { background: var(--bad); color: #fff; }
+
+    .reveal-box {
+      border-radius: 16px;
+      padding: 20px;
+      text-align: center;
+      margin-bottom: 16px;
+      border: 2px solid var(--border);
+    }
+    .reveal-box.ok { background: var(--ok-soft); border-color: var(--ok); }
+    .reveal-box.bad { background: var(--bad-soft); border-color: var(--bad); }
+    .reveal-year { font-size: 2.3rem; font-weight: 900; color: var(--pine-dark); margin: 4px 0; }
+
+    .submit-bar {
+      position: sticky;
+      bottom: 12px;
+      background: var(--pine-dark);
+      color: #fff;
+      border-radius: 14px;
+      padding: 12px 16px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.28);
+      z-index: 40;
+      margin-top: 14px;
+    }
+
+    .log-box {
+      background: #17211d;
+      color: #d6e6dd;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.78rem;
+      padding: 10px 12px;
+      border-radius: 10px;
+      max-height: 220px;
+      overflow-y: auto;
+      line-height: 1.45;
+    }
+    .log-err { color: #fca5a5; }
+    .log-ok { color: #6ee7b7; }
+    .log-warn { color: #fde68a; }
+
+    .row-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+    .hidden { display: none !important; }
+    .mt-2 { margin-top: 8px; }
+    .mt-3 { margin-top: 14px; }
+    .mb-2 { margin-bottom: 8px; }
+    .text-center { text-align: center; }
+
+    .podium-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 8px;
+    }
+    .podium-table th, .podium-table td {
+      padding: 10px 8px;
+      border-bottom: 1px solid var(--border);
+      text-align: left;
+      font-size: 0.92rem;
+    }
+    .podium-table th { color: var(--pine-dark); font-size: 0.84rem; }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span>⚜️ 童軍時間線 Scout-TimeLine</span>
+      <span class="brand-badge">測試連線版</span>
+    </div>
+    <div class="status-strip">
+      <span class="pill" id="connPill"><span class="dot warn" id="connDot"></span><span id="connText">連線中…</span></span>
+      <span class="pill hidden" id="uidPill">UID: —</span>
+      <button class="btn btn-sm btn-outline hidden" id="btnSwitchHome">切換身分</button>
+    </div>
+  </header>
+
+  <main class="container">
+    <div id="fileProtoWarn" class="alert alert-bad hidden">
+      <strong>⚠️ 偵測到使用 <code>file://</code> 直接開啟本頁：</strong>
+      瀏覽器會封鎖 ES 模組載入，Firebase 匿名登入也會拒絕 <code>file://</code> 來源。請改由 <strong>GitHub Pages</strong>、VS Code <strong>Live Server</strong>，或在終端機執行 <code>npx serve</code> 後以 <code>http://</code> / <code>https://</code> 開啟測試。
+    </div>
+
+    <div id="globalAlert" class="hidden"></div>
+
+    <!-- LANDING -->
+    <section id="viewLanding">
+      <div class="card">
+        <h1>Firebase 連線與安全性規則實測</h1>
+        <p class="muted">
+          專案：<code>scout-timeline</code>（<code>asia-southeast1</code>）｜內建 13 張驗證範例卡牌（含 <strong>1925 年同年份雙卡</strong>，可直接實測「同年份雙向判定」）。
+          開局後自動鎖房、防重複送出、解答隔離在 <code>deckState</code>，完全對齊你已發佈的 RTDB 安全性規則。
+        </p>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <h2>🎓 我是老師（控場端 / 投影螢幕）</h2>
+          <p class="muted">建立 6 碼房間與專屬 QR Code、審核並揭曉答案、控制暫停／跳過與加牌決勝輪。</p>
+          <button class="btn btn-primary btn-lg btn-block" id="btnCreateRoom" disabled>建立新測試房間</button>
+          <div id="resumeHostBox" class="card-soft mt-3 hidden">
+            <div class="muted mb-2">偵測到你本機上次建立的房間：</div>
+            <div class="row-actions">
+              <strong id="resumeHostCode" style="font-size:1.1rem; letter-spacing:0.12em;"></strong>
+              <button class="btn btn-amber btn-sm" id="btnResumeHost">繼續管理</button>
+              <button class="btn btn-outline btn-sm" id="btnForgetHost">清除紀錄</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="card" id="studentJoinCard">
+          <h2>📱 我是小隊（學生手機／平板）</h2>
+          <div id="qrAutoFillHint" class="alert alert-ok hidden" style="padding:8px 12px; font-size:0.86rem;"></div>
+          <div class="mb-2">
+            <label for="joinCodeInput">6 碼房號</label>
+            <input type="text" id="joinCodeInput" class="code-input" maxlength="6" placeholder="例如 ABC234" autocomplete="off" />
+          </div>
+          <div class="mb-2">
+            <label for="joinNameInput">小隊名稱（1–20 字）</label>
+            <input type="text" id="joinNameInput" maxlength="20" placeholder="例如 麻鷸小隊" autocomplete="off" />
+          </div>
+          <div class="mb-2">
+            <label>隊徽顏色</label>
+            <div class="color-row" id="colorPicker"></div>
+          </div>
+          <button class="btn btn-amber btn-lg btn-block mt-3" id="btnJoinRoom" disabled>加入房間</button>
+          <div id="resumeTeamBox" class="card-soft mt-3 hidden">
+            <div class="muted mb-2">偵測到上次加入的小隊（重新整理後可重連）：</div>
+            <div class="row-actions">
+              <strong id="resumeTeamLabel"></strong>
+              <button class="btn btn-primary btn-sm" id="btnResumeTeam">回到小隊</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card card-soft">
+        <strong>快速實測建議：</strong>
+        <span class="muted">
+          電腦開一個分頁當「老師」，再用手機／平板掃描大廳的 QR Code 當「小隊」（若在同一台電腦測多隊，請改用無痕視窗＋其他瀏覽器設定檔或不同瀏覽器，避免共用同一個匿名登入 UID）。
+          小提醒：若你之後要放上 GitHub Pages，記得先到 Firebase Console → <strong>安全性 → Authentication → 設定 → 授權網域</strong> 加入你的 <code>github.io</code> 網域（例如 <code>帳號名.github.io</code>）。
+        </span>
+      </div>
+    </section>
+
+    <!-- HOST VIEW -->
+    <section id="viewHost" class="hidden">
+      <div class="card">
+        <div class="row-actions" style="justify-content:space-between;">
+          <div>
+            <div class="muted" style="font-size:0.82rem;">房間代碼（學生輸入此 6 碼或掃碼加入）</div>
+            <div class="row-actions mt-2">
+              <span class="room-code-big" id="hostRoomCode">------</span>
+              <button class="btn btn-outline btn-sm" id="btnCopyJoinLink">📋 複製加入連結</button>
+              <button class="btn btn-amber btn-sm" id="btnShowQr">📱 放大 QR</button>
+            </div>
+          </div>
+          <div class="text-center">
+            <div class="row-actions" style="justify-content:flex-end;">
+              <span class="pill pill-pine" id="hostStatusBadge">等待中</span>
+              <span class="pill pill-light" id="hostDeckBadge">牌庫剩餘：—</span>
+            </div>
+            <div class="row-actions mt-2" style="justify-content:flex-end;">
+              <button class="btn btn-outline btn-sm" id="btnToggleLog">🛠 自檢與日誌</button>
+              <button class="btn btn-outline btn-sm" id="btnResetGame">↺ 重置回大廳</button>
+            </div>
+          </div>
+        </div>
+
+        <div id="hostLogDrawer" class="card-soft mt-3 hidden">
+          <div class="row-actions" style="justify-content:space-between; margin-bottom:8px;">
+            <strong>安全性規則與連線自檢</strong>
+            <button class="btn btn-primary btn-sm" id="btnRunSelfTest">立即執行規則自檢</button>
+          </div>
+          <div id="selfTestSummary" class="muted mb-2">尚未執行自檢（會確認 <code>deckPublic</code> 無洩漏解答、且寫入假 <code>year</code> 會被規則拒絕）。</div>
+          <div class="log-box" id="hostLogBox"></div>
+        </div>
+      </div>
+
+      <!-- Host Lobby -->
+      <div id="hostLobbyPanel" class="card">
+        <div class="lobby-layout">
+          <div class="lobby-teams-col">
+            <div class="row-actions" style="justify-content:space-between;">
+              <h2>等待小隊加入（<span id="hostTeamCount">0</span> 隊）</h2>
+              <span class="pill pill-light" id="hostLockBadge">開放加入中</span>
+            </div>
+            <div id="hostLobbyTeams" class="team-list mt-2"></div>
+            <p class="muted mt-2" id="hostNoTeamHint">尚無小隊加入。請學生用手機／平板掃描右側 QR Code（自動帶入房號），或手動輸入上方 6 碼房號加入！</p>
+          </div>
+
+          <div class="qr-panel">
+            <strong style="font-size:0.9rem; color:var(--pine-dark);">📱 掃碼直接加入房間</strong>
+            <div class="qr-box" id="hostQrBox" title="點擊放大投影"></div>
+            <div class="muted" style="font-size:0.78rem;">點擊 QR Code 可全螢幕放大</div>
+            <div class="qr-url-text" id="hostJoinUrlText"></div>
+          </div>
+        </div>
+
+        <div class="card-soft mt-3">
+          <div class="grid-2">
+            <div>
+              <label for="optHandSize">每隊起始手牌張數（測試建議 2～3 張）</label>
+              <select id="optHandSize">
+                <option value="2">2 張（最快測完＋加牌決勝）</option>
+                <option value="3" selected>3 張（預設測試）</option>
+                <option value="4">4 張（標準節奏）</option>
+              </select>
+            </div>
+            <div>
+              <label for="optTimer">每回合出牌限時</label>
+              <select id="optTimer">
+                <option value="0" selected>不限時（方便教學與實測）</option>
+                <option value="30">30 秒</option>
+                <option value="45">45 秒</option>
+                <option value="60">60 秒</option>
+              </select>
+            </div>
+          </div>
+          <div class="row-actions mt-3">
+            <button class="btn btn-primary btn-lg" id="btnStartGame" disabled>▶ 開始遊戲（並自動鎖房）</button>
+            <button class="btn btn-outline" id="btnToggleLock">🔒 手動鎖定／解鎖房間</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Host Active Game -->
+      <div id="hostGamePanel" class="hidden">
+        <div id="hostTurnBanner" class="turn-banner wait">
+          <div id="hostTurnText">遊戲準備中…</div>
+          <div class="row-actions">
+            <span class="timer-box hidden" id="hostTimer">--</span>
+            <button class="btn btn-sm btn-outline" id="btnPauseResume">⏸ 暫停</button>
+            <button class="btn btn-sm btn-danger" id="btnSkipTurn">⏭ 強制跳過本回合</button>
+          </div>
+        </div>
+
+        <div id="hostRevealBox" class="reveal-box hidden"></div>
+
+        <div class="card">
+          <div class="row-actions" style="justify-content:space-between;">
+            <h2>中央歷史時間線（共 <span id="hostTlCount">0</span> 張）</h2>
+            <span class="muted" style="font-size:0.82rem;">由早到晚排列 ➡</span>
+          </div>
+          <div class="timeline-wrap">
+            <div class="timeline-rail" id="hostTimelineRail"></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>各小隊即時狀態</h3>
+          <div id="hostScoreboard" class="team-list mt-2"></div>
+        </div>
+      </div>
+
+      <!-- Host Finished -->
+      <div id="hostFinishedPanel" class="card hidden">
+        <h2 id="hostWinnerHeading">🏆 遊戲結束！</h2>
+        <div id="hostPodium"></div>
+        <button class="btn btn-primary mt-3" id="btnFinishReset">↺ 回到大廳再測一場</button>
+      </div>
+    </section>
+
+    <!-- STUDENT VIEW -->
+    <section id="viewStudent" class="hidden">
+      <div class="card" style="padding:14px 16px;">
+        <div class="row-actions" style="justify-content:space-between;">
+          <div class="row-actions">
+            <span class="team-dot" id="stuMyDot"></span>
+            <strong id="stuMyName" style="font-size:1.08rem;">—</strong>
+            <span class="pill pill-light" id="stuRoomBadge">房號：—</span>
+          </div>
+          <div class="row-actions">
+            <span class="pill pill-pine" id="stuHandBadge">手牌：0</span>
+            <span class="pill pill-gold" id="stuScoreBadge">得分：0</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Student Lobby -->
+      <div id="stuLobbyPanel" class="card">
+        <h2>⏳ 等待老師開始遊戲</h2>
+        <p class="muted">已成功寫入 <code>teams</code> 並註冊斷線狀態同步！在大廳期間仍可修改隊名。</p>
+        <div class="row-actions mt-2" style="align-items:flex-end;">
+          <div style="flex:1; min-width:180px;">
+            <label for="stuEditName">修改小隊名稱</label>
+            <input type="text" id="stuEditName" maxlength="20" />
+          </div>
+          <button class="btn btn-outline" id="btnStuRename">儲存隊名</button>
+        </div>
+        <h3 class="mt-3">已加入的小隊</h3>
+        <div id="stuLobbyTeams" class="team-list mt-2"></div>
+      </div>
+
+      <!-- Student Active -->
+      <div id="stuGamePanel" class="hidden">
+        <div id="stuTurnBanner" class="turn-banner wait">
+          <div id="stuTurnText">等待開始…</div>
+          <span class="timer-box hidden" id="stuTimer">--</span>
+        </div>
+
+        <div id="stuRevealBox" class="reveal-box hidden"></div>
+
+        <div class="card">
+          <div class="row-actions" style="justify-content:space-between;">
+            <h3>中央時間線</h3>
+            <span class="muted" id="stuGapHint" style="font-size:0.8rem;">由早到晚排列 ➡</span>
+          </div>
+          <div class="timeline-wrap">
+            <div class="timeline-rail" id="stuTimelineRail"></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>本隊手牌（點選要打出的事件卡）</h3>
+          <div id="stuHandGrid" class="hand-grid mt-2"></div>
+          <p class="muted mt-2 hidden" id="stuEmptyHandMsg">🎉 本隊手牌已全數清空！等待本輪結束結算結果。</p>
+        </div>
+
+        <div id="stuSubmitBar" class="submit-bar hidden">
+          <div id="stuSubmitSummary" style="font-size:0.92rem; font-weight:700;">尚未選擇位置</div>
+          <button class="btn btn-amber" id="btnStuSubmit" disabled>確認送出</button>
+        </div>
+      </div>
+
+      <!-- Student Finished -->
+      <div id="stuFinishedPanel" class="card hidden">
+        <h2 id="stuWinnerHeading">🏆 遊戲結束！</h2>
+        <div id="stuPodium"></div>
+        <p class="muted mt-3">等待老師重置回大廳即可再玩一場。</p>
+      </div>
+    </section>
+  </main>
+
+  <!-- Fullscreen QR Modal -->
+  <div id="qrModal" class="qr-modal hidden" role="dialog" aria-modal="true" aria-labelledby="qrModalTitle">
+    <div class="qr-modal-card">
+      <h2 id="qrModalTitle">掃描 QR Code 加入小隊</h2>
+      <div class="room-code-big mt-2" id="qrModalCode">------</div>
+      <div class="qr-modal-svg" id="qrModalSvg"></div>
+      <div class="qr-url-text mb-2" id="qrModalUrl"></div>
+      <button class="btn btn-primary btn-block mt-2" id="btnCloseQrModal">關閉（Esc）</button>
+    </div>
+  </div>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+    import { getAuth, signInAnonymously, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+    import {
+      getDatabase, ref, set, update, get, onValue, onDisconnect, serverTimestamp, remove
+    } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+
+    // === 你的 scout-timeline 專案設定 ===
+    const firebaseConfig = {
+      apiKey: "AIzaSyAfk9zv9AIUaOyv5Gp3kyeZOMGAopp8uuA",
+      authDomain: "scout-timeline.firebaseapp.com",
+      databaseURL: "https://scout-timeline-default-rtdb.asia-southeast1.firebasedatabase.app",
+      projectId: "scout-timeline",
+      storageBucket: "scout-timeline.firebasestorage.app",
+      messagingSenderId: "427924121217",
+      appId: "1:427924121217:web:8007d97bf1d0169186cf80",
+      measurementId: "G-869Z5V8G8X"
+    };
+
+    // === 13 張驗證範例卡牌（來源：童軍運動發展史 NotebookLM 筆記本）===
+    const SAMPLE_CARDS = [
+      { id: "c01", title: "貝登堡誕生", year: 1857, displayDate: "1857 年 2 月 22 日", monthSort: 222, category: "世界童軍", icon: "🎂", hint: "童軍運動創始人出生", fact: "羅伯特·貝登堡生於英國，父親為牛津大學教授兼牧師，母親為海軍上將之女。" },
+      { id: "c02", title: "白浪島實驗露營", year: 1907, displayDate: "1907 年 8 月 1 日", monthSort: 801, category: "世界童軍", icon: "⛺", hint: "世界上第一個童軍露營", fact: "貝登堡召集 20 位青少年分成 4 小隊，在英格蘭普爾港白浪島進行 8 天實驗露營。" },
+      { id: "c03", title: "水晶宮全國大檢閱", year: 1909, displayDate: "1909 年", monthSort: 900, category: "女童軍", icon: "🏟️", hint: "女生現身表達想參與童軍", fact: "英國童子軍在水晶宮前舉行第一次全國大檢閱，現場有一群女生出現表達也想參加童軍活動。" },
+      { id: "c04", title: "貝登堡創立女童軍運動", year: 1910, displayDate: "1910 年", monthSort: 100, category: "女童軍", icon: "🍀", hint: "由艾格尼絲·貝登堡領導", fact: "貝登堡正式創立女童軍運動（Girl Guides Movement），交由妹妹艾格尼絲領導。" },
+      { id: "c05", title: "嚴家麟創立中國第一個童軍團", year: 1912, displayDate: "1912 年 2 月 25 日", monthSort: 225, category: "中華民國童軍", icon: "⚜️", hint: "武昌文華書院宣誓典禮", fact: "嚴家麟在武昌文華書院舉行童子義勇隊宣誓典禮，後被認定為我國童子軍創始紀念日。" },
+      { id: "c06", title: "第一次世界童軍大露營", year: 1920, displayDate: "1920 年 7 月 30 日", monthSort: 730, category: "世界童軍", icon: "🌍", hint: "英國奧林匹亞展覽中心", fact: "來自 34 國共 8,000 名童軍齊聚倫敦奧林匹亞展覽中心，貝登堡被尊稱為世界童軍總長。" },
+      { id: "c07", title: "基隆尋常高等小學校少年團成立", year: 1925, displayDate: "1925 年 6 月 17 日", monthSort: 617, category: "臺灣童軍", icon: "🚢", hint: "臺灣早期 boy scout 組織成立典禮", fact: "1925 年 6 月 17 日舉行成立典禮，是臺灣首度以 boy scout 為名的童軍組織紀錄之一。" },
+      { id: "c08", title: "臺北樺山尋常小學校少年團成立", year: 1925, displayDate: "1925 年 6 月 18 日", monthSort: 618, category: "臺灣童軍", icon: "🏫", hint: "臺灣早期 boy scout 組織成立典禮", fact: "1925 年 6 月 18 日舉行成立典禮，與基隆同為 1925 年（可實測同年份雙向判定）。" },
+      { id: "c09", title: "世界女童軍總會（WAGGGS）成立", year: 1928, displayDate: "1928 年", monthSort: 100, category: "女童軍", icon: "🌐", hint: "總部設於英國倫敦", fact: "世界女童軍總會於 1928 年成立，與世界童軍運動組織並列兩大世界童軍組織。" },
+      { id: "c10", title: "中國童子軍總會正式成立", year: 1934, displayDate: "1934 年（民國 23 年）", monthSort: 100, category: "中華民國童軍", icon: "🏛️", hint: "總會正式設立", fact: "民國 23 年（1934 年）正式成立中國童子軍總會。" },
+      { id: "c11", title: "中國童子軍總會加入世界童軍組織", year: 1937, displayDate: "1937 年（民國 26 年）", monthSort: 100, category: "中華民國童軍", icon: "🤝", hint: "加入國際童軍組織", fact: "民國 26 年（1937 年）獲准加入世界童軍組織迄今。" },
+      { id: "c12", title: "中國童子軍總會完成社團法人登記", year: 1990, displayDate: "1990 年（民國 79 年）", monthSort: 100, category: "中華民國童軍", icon: "📜", hint: "依人民團體法完成立案", fact: "民國 79 年（1990 年）依內政部人民團體法規定完成社會團體立案與社團法人登記。" },
+      { id: "c13", title: "正式更名為「中華民國童軍」", year: 2009, displayDate: "2009 年 6 月 7 日", monthSort: 607, category: "中華民國童軍", icon: "✨", hint: "會員代表大會通過更名", fact: "2009 年 6 月 7 日經會員代表大會通過，由中國童子軍正式更名為現名中華民國童軍。" }
+    ];
+
+    const BADGE_COLORS = ["#1E4D3B", "#B87A24", "#2B6CB0", "#B93F3B", "#6B46C1", "#0F766E", "#C05621", "#334155"];
+    const ROOM_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // 符合 /^[A-HJ-NP-Z2-9]{6}$/
+
+    // === 內建零依賴 QR Code 向量產生器（ISO/IEC 18004, Byte mode, ECC M, V1–V10）===
+    const GF_EXP = new Uint8Array(512);
+    const GF_LOG = new Uint8Array(256);
+    {
+      let x = 1;
+      for (let i = 0; i < 255; i++) {
+        GF_EXP[i] = x;
+        GF_LOG[x] = i;
+        x <<= 1;
+        if (x & 0x100) x ^= 0x11d;
+      }
+      for (let i = 255; i < 512; i++) GF_EXP[i] = GF_EXP[i - 255];
+    }
+    const QR_M_SPECS = [
+      null,
+      [10, [],           [[1, 16]]],
+      [16, [6, 18],      [[1, 28]]],
+      [26, [6, 22],      [[1, 44]]],
+      [18, [6, 26],      [[2, 32]]],
+      [24, [6, 30],      [[2, 43]]],
+      [16, [6, 34],      [[4, 27]]],
+      [18, [6, 22, 38],  [[4, 31]]],
+      [22, [6, 24, 42],  [[2, 38], [2, 39]]],
+      [22, [6, 26, 46],  [[3, 36], [2, 37]]],
+      [26, [6, 28, 50],  [[4, 43], [1, 44]]]
+    ];
+    function gfMul(a, b) {
+      return (a === 0 || b === 0) ? 0 : GF_EXP[GF_LOG[a] + GF_LOG[b]];
+    }
+    function rsGenPoly(degree) {
+      let poly = [1];
+      for (let i = 0; i < degree; i++) {
+        const next = new Array(poly.length + 1).fill(0);
+        const factor = GF_EXP[i];
+        for (let j = 0; j < poly.length; j++) {
+          next[j] ^= poly[j];
+          next[j + 1] ^= gfMul(poly[j], factor);
+        }
+        poly = next;
+      }
+      return poly;
+    }
+    function rsEncode(data, ecLen) {
+      const gen = rsGenPoly(ecLen);
+      const res = data.concat(new Array(ecLen).fill(0));
+      for (let i = 0; i < data.length; i++) {
+        const coef = res[i];
+        if (coef !== 0) {
+          for (let j = 1; j < gen.length; j++) res[i + j] ^= gfMul(gen[j], coef);
+        }
+      }
+      return res.slice(data.length);
+    }
+    function encodeQRMatrix(text) {
+      const dataBytes = new TextEncoder().encode(text);
+      let version = null;
+      for (let v = 1; v <= 10; v++) {
+        const [, , blkSpec] = QR_M_SPECS[v];
+        const totalDataCw = blkSpec.reduce((s, [c, d]) => s + c * d, 0);
+        const ccBits = v <= 9 ? 8 : 16;
+        if (4 + ccBits + dataBytes.length * 8 <= totalDataCw * 8) {
+          version = v;
+          break;
+        }
+      }
+      if (version === null) throw new Error("網址超過 213 bytes");
+
+      const [ecPerBlk, align, blkSpec] = QR_M_SPECS[version];
+      const totalDataCw = blkSpec.reduce((s, [c, d]) => s + c * d, 0);
+      const ccBits = version <= 9 ? 8 : 16;
+
+      const bits = [];
+      const pushBits = (val, n) => {
+        for (let i = n - 1; i >= 0; i--) bits.push((val >> i) & 1);
+      };
+      pushBits(0b0100, 4);
+      pushBits(dataBytes.length, ccBits);
+      for (const b of dataBytes) pushBits(b, 8);
+      pushBits(0, Math.min(4, totalDataCw * 8 - bits.length));
+      while (bits.length % 8 !== 0) bits.push(0);
+
+      const cw = [];
+      for (let i = 0; i < bits.length; i += 8) {
+        let val = 0;
+        for (let j = 0; j < 8; j++) val = (val << 1) | bits[i + j];
+        cw.push(val);
+      }
+      const pads = [0xec, 0x11];
+      for (let pi = 0; cw.length < totalDataCw; pi++) cw.push(pads[pi & 1]);
+
+      const dataBlocks = [];
+      const ecBlocks = [];
+      let offset = 0;
+      for (const [count, dlen] of blkSpec) {
+        for (let k = 0; k < count; k++) {
+          const blk = cw.slice(offset, offset + dlen);
+          offset += dlen;
+          dataBlocks.push(blk);
+          ecBlocks.push(rsEncode(blk, ecPerBlk));
+        }
+      }
+      const interleaved = [];
+      const maxDlen = Math.max(...dataBlocks.map((b) => b.length));
+      for (let i = 0; i < maxDlen; i++) {
+        for (const b of dataBlocks) if (i < b.length) interleaved.push(b[i]);
+      }
+      for (let i = 0; i < ecPerBlk; i++) {
+        for (const b of ecBlocks) interleaved.push(b[i]);
+      }
+
+      const size = 17 + 4 * version;
+      const mat = Array.from({ length: size }, () => new Uint8Array(size));
+      const isFunc = Array.from({ length: size }, () => new Uint8Array(size));
+      const setFunc = (r, c, dark) => {
+        mat[r][c] = dark ? 1 : 0;
+        isFunc[r][c] = 1;
+      };
+      const placeFinder = (r0, c0) => {
+        for (let dr = -1; dr <= 7; dr++) {
+          for (let dc = -1; dc <= 7; dc++) {
+            const r = r0 + dr, c = c0 + dc;
+            if (r >= 0 && r < size && c >= 0 && c < size) {
+              const inOuter = dr >= 0 && dr <= 6 && dc >= 0 && dc <= 6;
+              const dark = inOuter && (dr === 0 || dr === 6 || dc === 0 || dc === 6 || (dr >= 2 && dr <= 4 && dc >= 2 && dc <= 4));
+              setFunc(r, c, dark);
+            }
+          }
+        }
+      };
+      placeFinder(0, 0);
+      placeFinder(0, size - 7);
+      placeFinder(size - 7, 0);
+
+      for (let i = 8; i < size - 8; i++) {
+        setFunc(6, i, i % 2 === 0);
+        setFunc(i, 6, i % 2 === 0);
+      }
+      for (const ar of align) {
+        for (const ac of align) {
+          if ((ar === 6 && ac === 6) || (ar === 6 && ac === size - 7) || (ar === size - 7 && ac === 6)) continue;
+          for (let dr = -2; dr <= 2; dr++) {
+            for (let dc = -2; dc <= 2; dc++) {
+              setFunc(ar + dr, ac + dc, Math.abs(dr) === 2 || Math.abs(dc) === 2 || (dr === 0 && dc === 0));
+            }
+          }
+        }
+      }
+      for (let i = 0; i < 9; i++) {
+        if (i !== 6) {
+          setFunc(8, i, false);
+          setFunc(i, 8, false);
+        }
+      }
+      for (let i = 0; i < 8; i++) setFunc(8, size - 1 - i, false);
+      for (let i = 0; i < 7; i++) setFunc(size - 1 - i, 8, false);
+      setFunc(size - 8, 8, true);
+
+      if (version >= 7) {
+        const vdata = version << 12;
+        let remV = vdata;
+        for (let i = 17; i >= 12; i--) {
+          if ((remV >> i) & 1) remV ^= 0x1f25 << (i - 12);
+        }
+        const vbits = vdata | remV;
+        for (let i = 0; i < 18; i++) {
+          const bit = ((vbits >> i) & 1) === 1;
+          const r = Math.floor(i / 3);
+          const c = size - 11 + (i % 3);
+          setFunc(r, c, bit);
+          setFunc(c, r, bit);
+        }
+      }
+
+      const stream = [];
+      for (const byte of interleaved) {
+        for (let i = 7; i >= 0; i--) stream.push((byte >> i) & 1);
+      }
+      let bi = 0, upward = true;
+      for (let c = size - 1; c > 0; c -= 2) {
+        if (c === 6) c--;
+        for (let step = 0; step < size; step++) {
+          const r = upward ? size - 1 - step : step;
+          for (const dc of [0, -1]) {
+            const cc = c + dc;
+            if (!isFunc[r][cc] && bi < stream.length) mat[r][cc] = stream[bi++];
+          }
+        }
+        upward = !upward;
+      }
+
+      const maskCond = (m, r, c) => {
+        switch (m) {
+          case 0: return (r + c) % 2 === 0;
+          case 1: return r % 2 === 0;
+          case 2: return c % 3 === 0;
+          case 3: return (r + c) % 3 === 0;
+          case 4: return (Math.floor(r / 2) + Math.floor(c / 3)) % 2 === 0;
+          case 5: return ((r * c) % 2 + (r * c) % 3) === 0;
+          case 6: return (((r * c) % 2 + (r * c) % 3) % 2) === 0;
+          default: return (((r + c) % 2 + (r * c) % 3) % 2) === 0;
+        }
+      };
+      const drawFormat = (g, m) => {
+        const data5 = (0b00 << 3) | m; // ECC Level M = 00
+        let remF = data5 << 10;
+        for (let i = 14; i >= 10; i--) {
+          if ((remF >> i) & 1) remF ^= 0x537 << (i - 10);
+        }
+        const fmt = ((data5 << 10) | remF) ^ 0x5412;
+        for (let i = 0; i < 15; i++) {
+          const bit = (fmt >> i) & 1;
+          if (i < 6) g[i][8] = bit;
+          else if (i < 8) g[i + 1][8] = bit;
+          else if (i === 8) g[8][7] = bit;
+          else g[8][14 - i] = bit;
+          if (i < 8) g[8][size - 1 - i] = bit;
+          else g[size - 15 + i][8] = bit;
+        }
+      };
+      const p1 = [1, 0, 1, 1, 1, 0, 1, 0, 0, 0, 0];
+      const p2 = [0, 0, 0, 0, 1, 0, 1, 1, 1, 0, 1];
+      const penalty = (g) => {
+        let score = 0;
+        for (let r = 0; r < size; r++) {
+          let run = 1;
+          for (let c = 1; c < size; c++) {
+            if (g[r][c] === g[r][c - 1]) run++;
+            else { if (run >= 5) score += run - 2; run = 1; }
+          }
+          if (run >= 5) score += run - 2;
+        }
+        for (let c = 0; c < size; c++) {
+          let run = 1;
+          for (let r = 1; r < size; r++) {
+            if (g[r][c] === g[r - 1][c]) run++;
+            else { if (run >= 5) score += run - 2; run = 1; }
+          }
+          if (run >= 5) score += run - 2;
+        }
+        for (let r = 0; r < size - 1; r++) {
+          for (let c = 0; c < size - 1; c++) {
+            const v = g[r][c];
+            if (v === g[r][c + 1] && v === g[r + 1][c] && v === g[r + 1][c + 1]) score += 3;
+          }
+        }
+        for (let r = 0; r < size; r++) {
+          for (let c = 0; c <= size - 11; c++) {
+            let m1 = true, m2 = true;
+            for (let k = 0; k < 11; k++) {
+              if (g[r][c + k] !== p1[k]) m1 = false;
+              if (g[r][c + k] !== p2[k]) m2 = false;
+              if (!m1 && !m2) break;
+            }
+            if (m1 || m2) score += 40;
+          }
+        }
+        for (let c = 0; c < size; c++) {
+          for (let r = 0; r <= size - 11; r++) {
+            let m1 = true, m2 = true;
+            for (let k = 0; k < 11; k++) {
+              if (g[r + k][c] !== p1[k]) m1 = false;
+              if (g[r + k][c] !== p2[k]) m2 = false;
+              if (!m1 && !m2) break;
+            }
+            if (m1 || m2) score += 40;
+          }
+        }
+        let dark = 0;
+        for (let r = 0; r < size; r++) for (let c = 0; c < size; c++) dark += g[r][c];
+        const pct = Math.floor((dark * 100) / (size * size));
+        const m5 = pct % 5;
+        const prev5 = Math.floor(Math.abs(pct - m5 - 50) / 5);
+        const next5 = Math.floor(Math.abs(pct - m5 + 5 - 50) / 5);
+        score += Math.min(prev5, next5) * 10;
+        return score;
+      };
+
+      let bestScore = Infinity;
+      let bestMat = null;
+      for (let m = 0; m < 8; m++) {
+        const g = mat.map((row) => Uint8Array.from(row));
+        for (let r = 0; r < size; r++) {
+          for (let c = 0; c < size; c++) {
+            if (!isFunc[r][c] && maskCond(m, r, c)) g[r][c] ^= 1;
+          }
+        }
+        drawFormat(g, m);
+        const sc = penalty(g);
+        if (sc < bestScore) {
+          bestScore = sc;
+          bestMat = g;
+        }
+      }
+      return bestMat;
+    }
+    function makeQrSvg(text) {
+      const mat = encodeQRMatrix(text);
+      const size = mat.length;
+      const quiet = 4;
+      const total = size + quiet * 2;
+      let d = "";
+      for (let r = 0; r < size; r++) {
+        for (let c = 0; c < size; c++) {
+          if (mat[r][c]) d += `M${c + quiet} ${r + quiet}h1v1h-1z`;
+        }
+      }
+      return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${total} ${total}" shape-rendering="crispEdges" role="img" aria-label="加入房間 QR Code"><rect width="${total}" height="${total}" fill="#ffffff"/><path d="${d}" fill="#000000"/></svg>`;
+    }
+
+    // 偵測 file://
+    if (location.protocol === "file:") {
+      document.getElementById("fileProtoWarn").classList.remove("hidden");
+    }
+
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const db = getDatabase(app);
+
+    // State
+    let myUid = null;
+    let isConnected = false;
+    let serverTimeOffset = 0;
+    let mode = "landing"; // 'landing' | 'host' | 'student'
+    let roomCode = null;
+    let myTeamId = null;
+    let selectedColor = BADGE_COLORS[0];
+
+    let unsubs = [];
+    let roomData = {
+      meta: null,
+      teams: {},
+      timeline: [],
+      turn: null,
+      lastResult: null,
+      deckPublic: {},
+      deckState: null,
+      submissions: {}
+    };
+
+    let selectedCardId = null;
+    let selectedGapIndex = null;
+    let submittingTurnKey = null;
+    let processedTurnKeys = new Set();
+    let timerInterval = null;
+    let hostLogs = [];
+
+    // Helpers
+    const $ = (id) => document.getElementById(id);
+    function esc(str) {
+      return String(str ?? "").replace(/[&<>"']/g, (m) => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+      }[m]));
+    }
+    function serverNow() {
+      return Date.now() + serverTimeOffset;
+    }
+    function toArray(val) {
+      if (!val) return [];
+      if (Array.isArray(val)) return val.filter((x) => x !== null && x !== undefined);
+      return Object.values(val).filter((x) => x !== null && x !== undefined);
+    }
+    function getTeamHand(team) {
+      return toArray(team?.hand);
+    }
+    function genRoomCode() {
+      let s = "";
+      for (let i = 0; i < 6; i++) s += ROOM_CHARS[Math.floor(Math.random() * ROOM_CHARS.length)];
+      return s;
+    }
+    function shuffle(arr) {
+      const a = [...arr];
+      for (let i = a.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [a[i], a[j]] = [a[j], a[i]];
+      }
+      return a;
+    }
+    function getJoinUrl(code) {
+      return `${location.origin}${location.pathname}?room=${encodeURIComponent(code)}`;
+    }
+    function updateQrDisplay(code) {
+      if (!code) return;
+      const url = getJoinUrl(code);
+      $("hostJoinUrlText").textContent = url;
+      $("qrModalCode").textContent = code;
+      $("qrModalUrl").textContent = url;
+      try {
+        const svg = makeQrSvg(url);
+        $("hostQrBox").innerHTML = svg;
+        $("qrModalSvg").innerHTML = svg;
+      } catch (err) {
+        const msg = `<div class="muted" style="font-size:0.8rem; text-align:center;">無法產生 QR（${esc(err.message)}），請改用複製連結。</div>`;
+        $("hostQrBox").innerHTML = msg;
+        $("qrModalSvg").innerHTML = msg;
+        addLog(`QR 產生失敗：${err.message}`, "warn");
+      }
+    }
+    function openQrModal() {
+      if (!roomCode) return;
+      updateQrDisplay(roomCode);
+      $("qrModal").classList.remove("hidden");
+    }
+    function closeQrModal() {
+      $("qrModal").classList.add("hidden");
+    }
+    function showAlert(msg, type = "bad") {
+      const el = $("globalAlert");
+      el.className = `alert alert-${type}`;
+      el.textContent = msg;
+      el.classList.remove("hidden");
+    }
+    function clearAlert() {
+      $("globalAlert").classList.add("hidden");
+    }
+    function addLog(msg, level = "info") {
+      const time = new Date().toLocaleTimeString("zh-Hant", { hour12: false });
+      hostLogs.unshift({ time, msg, level });
+      if (hostLogs.length > 80) hostLogs.pop();
+      renderLogs();
+    }
+    function renderLogs() {
+      const box = $("hostLogBox");
+      if (!box) return;
+      box.innerHTML = hostLogs.map((l) => {
+        const cls = l.level === "err" ? "log-err" : l.level === "ok" ? "log-ok" : l.level === "warn" ? "log-warn" : "";
+        return `<div class="${cls}">[${esc(l.time)}] ${esc(l.msg)}</div>`;
+      }).join("");
+    }
+    function statusLabel(st) {
+      return ({
+        lobby: "等待中",
+        playing: "進行中",
+        paused: "已暫停",
+        revealing: "揭曉答案",
+        tiebreaker: "加牌決勝輪",
+        finished: "已結束"
+      })[st] || st || "—";
+    }
+    function clearSubs() {
+      unsubs.forEach((u) => { try { u(); } catch (_) {} });
+      unsubs = [];
+    }
+    function subscribe(path, cb, onErr) {
+      const r = ref(db, path);
+      const unsub = onValue(r, cb, (err) => {
+        const msg = `${path} 讀取失敗：${err.code || err.message}`;
+        addLog(msg, "err");
+        if (onErr) onErr(err);
+      });
+      unsubs.push(unsub);
+    }
+    function switchView(nextMode) {
+      mode = nextMode;
+      $("viewLanding").classList.toggle("hidden", mode !== "landing");
+      $("viewHost").classList.toggle("hidden", mode !== "host");
+      $("viewStudent").classList.toggle("hidden", mode !== "student");
+      $("btnSwitchHome").classList.toggle("hidden", mode === "landing");
+      if (mode !== "host") closeQrModal();
+      if (mode === "landing") refreshResumeBoxes();
+    }
+
+    // Color Picker
+    function renderColorPicker() {
+      $("colorPicker").innerHTML = BADGE_COLORS.map((c) => `
+        <button type="button" class="color-swatch ${c === selectedColor ? "selected" : ""}" style="background:${c};" data-color="${c}" aria-label="${c}"></button>
+      `).join("");
+      $("colorPicker").querySelectorAll(".color-swatch").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          selectedColor = btn.dataset.color;
+          renderColorPicker();
+        });
+      });
+    }
+    renderColorPicker();
+
+    // URL ?room=XXXXXX auto fill & student UX focus
+    const params = new URLSearchParams(location.search);
+    const urlRoom = (params.get("room") || "").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6);
+    if (urlRoom) {
+      $("joinCodeInput").value = urlRoom;
+      $("qrAutoFillHint").innerHTML = `✅ 已透過 QR Code 自動帶入房號 <strong>${esc(urlRoom)}</strong>，請輸入小隊名稱並選擇顏色後加入！`;
+      $("qrAutoFillHint").classList.remove("hidden");
+      $("studentJoinCard").classList.add("join-focus");
+      setTimeout(() => {
+        $("studentJoinCard").scrollIntoView({ behavior: "smooth", block: "start" });
+        $("joinNameInput").focus({ preventScroll: true });
+      }, 150);
+    }
+
+    function refreshResumeBoxes() {
+      const savedHost = localStorage.getItem("stl_host_room");
+      if (savedHost && /^[A-HJ-NP-Z2-9]{6}$/.test(savedHost)) {
+        $("resumeHostCode").textContent = savedHost;
+        $("resumeHostBox").classList.remove("hidden");
+      } else {
+        $("resumeHostBox").classList.add("hidden");
+      }
+      const savedTeamRaw = localStorage.getItem("stl_last_team");
+      if (savedTeamRaw) {
+        try {
+          const obj = JSON.parse(savedTeamRaw);
+          if (obj.roomCode && obj.teamId) {
+            $("resumeTeamLabel").textContent = `${obj.roomCode}（${obj.teamName || obj.teamId}）`;
+            $("resumeTeamBox").classList.remove("hidden");
+            return;
+          }
+        } catch (_) {}
+      }
+      $("resumeTeamBox").classList.add("hidden");
+    }
+
+    // Firebase Info Listeners
+    onValue(ref(db, ".info/serverTimeOffset"), (snap) => {
+      serverTimeOffset = snap.val() || 0;
+    });
+    onValue(ref(db, ".info/connected"), (snap) => {
+      isConnected = !!snap.val();
+      updateConnBadge();
+      if (isConnected && mode === "student" && roomCode && myTeamId && myUid) {
+        registerPresence(roomCode, myTeamId);
+      }
+    });
+    function updateConnBadge() {
+      const dot = $("connDot");
+      const txt = $("connText");
+      if (!myUid) {
+        dot.className = "dot warn";
+        txt.textContent = isConnected ? "登入匿名身分中…" : "連線中…";
+      } else if (isConnected) {
+        dot.className = "dot ok";
+        txt.textContent = "已連線";
+      } else {
+        dot.className = "dot bad";
+        txt.textContent = "已斷線重連中";
+      }
+    }
+
+    // Anonymous Auth
+    onAuthStateChanged(auth, (user) => {
+      if (user) {
+        myUid = user.uid;
+        $("uidPill").textContent = `UID: ${myUid.slice(0, 8)}…`;
+        $("uidPill").classList.remove("hidden");
+        $("btnCreateRoom").disabled = false;
+        $("btnJoinRoom").disabled = false;
+        updateConnBadge();
+        refreshResumeBoxes();
+      }
+    });
+    signInAnonymously(auth).catch((err) => {
+      showAlert(`匿名登入失敗（${err.code || err.message}）。請確認已啟用 Authentication → Anonymous，且目前網域在「授權網域」清單內。`, "bad");
+      $("connDot").className = "dot bad";
+      $("connText").textContent = "登入失敗";
+    });
+
+    function registerPresence(code, teamId) {
+      const teamRef = ref(db, `rooms/${code}/teams/${teamId}`);
+      onDisconnect(teamRef).update({
+        online: false,
+        lastSeen: serverTimestamp()
+      }).catch((e) => console.warn("onDisconnect error:", e));
+      update(teamRef, {
+        online: true,
+        lastSeen: serverTimestamp()
+      }).catch((e) => console.warn("presence update error:", e));
+    }
+
+    // === HOST LOGIC ===
+    async function createRoom() {
+      clearAlert();
+      if (!myUid) return;
+      const code = genRoomCode();
+      const deckPublic = {};
+      const deckCards = {};
+      const allIds = [];
+      for (const c of SAMPLE_CARDS) {
+        allIds.push(c.id);
+        // 嚴格遵守 deckPublic 規則：絕不放 year / fact / displayDate / monthSort
+        deckPublic[c.id] = {
+          id: c.id,
+          title: c.title,
+          category: c.category,
+          icon: c.icon,
+          hint: c.hint
+        };
+        deckCards[c.id] = { ...c };
+      }
+
+      try {
+        await set(ref(db, `rooms/${code}`), {
+          meta: {
+            hostUid: myUid,
+            status: "lobby",
+            locked: false,
+            createdAt: serverTimestamp(),
+            expiresAt: serverNow() + 7 * 24 * 60 * 60 * 1000
+          },
+          deckPublic,
+          deckState: {
+            cards: deckCards,
+            allCardIds: allIds,
+            drawPile: [],
+            discardPile: []
+          }
+        });
+        localStorage.setItem("stl_host_room", code);
+        addLog(`已建立房間 ${code}（hostUid=${myUid.slice(0, 8)}…）`, "ok");
+        enterHost(code);
+      } catch (err) {
+        showAlert(`建立房間失敗：${err.code || err.message}。請確認 Firebase RTDB 安全性規則已發佈。`, "bad");
+      }
+    }
+
+    async function resumeHost(code) {
+      clearAlert();
+      try {
+        const metaSnap = await get(ref(db, `rooms/${code}/meta`));
+        if (!metaSnap.exists()) {
+          showAlert(`找不到房間 ${code}（可能已被清除）。`, "warn");
+          localStorage.removeItem("stl_host_room");
+          refreshResumeBoxes();
+          return;
+        }
+        const meta = metaSnap.val();
+        if (meta.hostUid !== myUid) {
+          showAlert(`本裝置目前 UID 與房間 ${code} 的建立者不同，無法接管。請改建新房間。`, "bad");
+          return;
+        }
+        addLog(`已接回房間 ${code}`, "ok");
+        enterHost(code);
+      } catch (err) {
+        showAlert(`讀取房間失敗：${err.code || err.message}`, "bad");
+      }
+    }
+
+    function enterHost(code) {
+      clearSubs();
+      roomCode = code;
+      processedTurnKeys = new Set();
+      roomData = { meta: null, teams: {}, timeline: [], turn: null, lastResult: null, deckPublic: {}, deckState: null, submissions: {} };
+      $("hostRoomCode").textContent = code;
+      updateQrDisplay(code);
+      switchView("host");
+
+      // 依規則逐節點訂閱（根節點 rooms/$roomCode 無 .read，必須分開訂閱）
+      subscribe(`rooms/${code}/meta`, (s) => { roomData.meta = s.val(); renderHost(); });
+      subscribe(`rooms/${code}/teams`, (s) => { roomData.teams = s.val() || {}; renderHost(); });
+      subscribe(`rooms/${code}/timeline`, (s) => { roomData.timeline = toArray(s.val()); renderHost(); });
+      subscribe(`rooms/${code}/turn`, (s) => { roomData.turn = s.val(); renderHost(); maybeJudgeSubmission(); });
+      subscribe(`rooms/${code}/lastResult`, (s) => { roomData.lastResult = s.val(); renderHost(); });
+      subscribe(`rooms/${code}/deckPublic`, (s) => { roomData.deckPublic = s.val() || {}; });
+      subscribe(`rooms/${code}/deckState`, (s) => { roomData.deckState = s.val(); renderHost(); maybeJudgeSubmission(); });
+      subscribe(`rooms/${code}/submissions`, (s) => {
+        roomData.submissions = s.val() || {};
+        maybeJudgeSubmission();
+      });
+      startTimerLoop();
+    }
+
+    async function runRulesSelfTest() {
+      const sum = $("selfTestSummary");
+      sum.textContent = "正在執行安全性規則自檢…";
+      let passed = 0;
+      let total = 3;
+      try {
+        const dp = (await get(ref(db, `rooms/${roomCode}/deckPublic`))).val() || {};
+        const leakKeys = ["year", "fact", "displayDate", "monthSort"];
+        let leaked = false;
+        for (const id of Object.keys(dp)) {
+          for (const k of leakKeys) {
+            if (dp[id] && k in dp[id]) leaked = true;
+          }
+        }
+        if (!leaked && Object.keys(dp).length > 0) {
+          addLog("[自檢 1/3 通過] deckPublic 正常可讀，且無任何 year/fact/displayDate/monthSort 洩漏。", "ok");
+          passed++;
+        } else {
+          addLog("[自檢 1/3 警告] deckPublic 為空或含有敏感欄位！", "err");
+        }
+      } catch (e) {
+        addLog(`[自檢 1/3 失敗] ${e.code || e.message}`, "err");
+      }
+
+      try {
+        await set(ref(db, `rooms/${roomCode}/deckPublic/_probe/year`), 1999);
+        addLog("[自檢 2/3 失敗] 危險！竟然允許寫入 deckPublic/_probe/year，請檢查規則是否發佈！", "err");
+        await remove(ref(db, `rooms/${roomCode}/deckPublic/_probe`)).catch(() => {});
+      } catch (e) {
+        if (String(e.code || e.message).toLowerCase().includes("permission")) {
+          addLog("[自檢 2/3 通過] 規則正確擋下 deckPublic/_probe/year 寫入（PERMISSION_DENIED）。", "ok");
+          passed++;
+        } else {
+          addLog(`[自檢 2/3 異常] ${e.code || e.message}`, "warn");
+        }
+      }
+
+      try {
+        const m = (await get(ref(db, `rooms/${roomCode}/meta`))).val();
+        if (m && m.hostUid === myUid && m.expiresAt > m.createdAt) {
+          addLog(`[自檢 3/3 通過] meta 欄位齊全、hostUid 吻合、expiresAt > createdAt。`, "ok");
+          passed++;
+        } else {
+          addLog("[自檢 3/3 警告] meta 結構不符合預期。", "warn");
+        }
+      } catch (e) {
+        addLog(`[自檢 3/3 失敗] ${e.code || e.message}`, "err");
+      }
+
+      sum.innerHTML = passed === total
+        ? `<span style="color:var(--ok); font-weight:800;">✅ 全部通過（${passed}/${total}）— 規則運作正常！</span>`
+        : `<span style="color:var(--bad); font-weight:800;">⚠️ 通過 ${passed}/${total}，請查看下方日誌。</span>`;
+    }
+
+    async function startGame() {
+      clearAlert();
+      const teamIds = Object.keys(roomData.teams || {});
+      if (teamIds.length === 0) {
+        showAlert("請至少有一支小隊加入再開始遊戲。", "warn");
+        return;
+      }
+      if (!roomData.deckState?.cards) {
+        showAlert("牌庫尚未載入完成，請稍候一秒再試。", "warn");
+        return;
+      }
+
+      const desiredHand = parseInt($("optHandSize").value, 10) || 3;
+      const timerSec = parseInt($("optTimer").value, 10) || 0;
+      const allIds = shuffle(Object.keys(roomData.deckState.cards));
+      const maxPerTeam = Math.max(1, Math.floor((allIds.length - 1) / teamIds.length));
+      const handSize = Math.min(desiredHand, maxPerTeam);
+      if (handSize < desiredHand) {
+        addLog(`牌數上限提醒：範例牌庫共 ${allIds.length} 張，起始手牌自動調整為每隊 ${handSize} 張。`, "warn");
+      }
+
+      const anchorId = allIds.pop();
+      const anchorCard = {
+        ...roomData.deckState.cards[anchorId],
+        placedByTeamId: "system",
+        placedByTeamName: "起始牌"
+      };
+
+      const order = shuffle(teamIds);
+      const updates = {
+        "meta/status": "playing",
+        "meta/locked": true,
+        "deckState/discardPile": [],
+        timeline: [anchorCard],
+        lastResult: null,
+        submissions: null
+      };
+
+      for (const tid of order) {
+        const hand = allIds.splice(0, handSize);
+        updates[`teams/${tid}/hand`] = hand;
+        updates[`teams/${tid}/score`] = 0;
+        updates[`teams/${tid}/streak`] = 0;
+        updates[`teams/${tid}/correctCount`] = 0;
+        updates[`teams/${tid}/wrongCount`] = 0;
+      }
+      updates["deckState/drawPile"] = allIds;
+
+      const turnObj = {
+        turnNonce: 1,
+        turnKey: "1",
+        activeTeamId: order[0],
+        phase: "awaiting_play",
+        order,
+        orderIndex: 0,
+        round: 1,
+        prevStatus: "playing",
+        timerSec,
+        tiebreakerTeams: null,
+        deadlineAt: timerSec > 0 ? serverNow() + timerSec * 1000 : null
+      };
+      updates.turn = turnObj;
+      processedTurnKeys = new Set();
+
+      try {
+        await update(ref(db, `rooms/${roomCode}`), updates);
+        closeQrModal();
+        addLog(`遊戲開始！起始牌「${anchorCard.title} (${anchorCard.year})」，每隊 ${handSize} 張，共 ${order.length} 隊。`, "ok");
+      } catch (err) {
+        showAlert(`開局寫入失敗：${err.code || err.message}`, "bad");
+        addLog(`開局失敗：${err.code || err.message}`, "err");
+      }
+    }
+
+    async function maybeJudgeSubmission() {
+      if (mode !== "host" || !roomData.meta || !roomData.turn || !roomData.deckState) return;
+      const st = roomData.meta.status;
+      if (st !== "playing" && st !== "tiebreaker") return;
+      if (roomData.turn.phase !== "awaiting_play") return;
+
+      const tk = roomData.turn.turnKey;
+      if (!tk || processedTurnKeys.has(tk)) return;
+      const sub = roomData.submissions?.[tk];
+      if (!sub) return;
+
+      processedTurnKeys.add(tk);
+      const teamId = roomData.turn.activeTeamId;
+      const team = roomData.teams?.[teamId];
+      const hand = getTeamHand(team);
+      const card = roomData.deckState.cards?.[sub.cardId];
+      const tl = [...roomData.timeline];
+
+      if (
+        sub.teamId !== teamId ||
+        !card ||
+        !hand.includes(sub.cardId) ||
+        !Number.isInteger(sub.gapIndex) ||
+        sub.gapIndex < 0 ||
+        sub.gapIndex > tl.length
+      ) {
+        addLog(`[警告] 回合 #${tk} 收到異常提交（cardId=${sub.cardId}, gap=${sub.gapIndex}），已攔截！`, "err");
+        await update(ref(db, `rooms/${roomCode}`), {
+          "meta/status": "revealing",
+          "turn/phase": "revealed",
+          "turn/prevStatus": st,
+          lastResult: {
+            turnKey: tk,
+            turnNonce: roomData.turn.turnNonce,
+            teamId,
+            teamName: team?.name || teamId,
+            teamColor: team?.badgeColor || "#1E4D3B",
+            invalid: true,
+            correct: false,
+            prevStatus: st,
+            resolvedAt: serverTimestamp()
+          }
+        }).catch((e) => addLog(`寫入異常結果失敗：${e.message}`, "err"));
+        return;
+      }
+
+      const left = sub.gapIndex > 0 ? tl[sub.gapIndex - 1] : null;
+      const right = sub.gapIndex < tl.length ? tl[sub.gapIndex] : null;
+      // 同年份雙向判定：>= 左鄰年份 且 <= 右鄰年份
+      const correct = (!left || card.year >= left.year) && (!right || card.year <= right.year);
+      const sameYearHit = correct && ((left && card.year === left.year) || (right && card.year === right.year));
+
+      const newHand = hand.filter((id) => id !== sub.cardId);
+      const drawPile = toArray(roomData.deckState.drawPile);
+      const discardPile = toArray(roomData.deckState.discardPile);
+      let drewReplacement = false;
+
+      const updates = {
+        "meta/status": "revealing",
+        "turn/phase": "revealed",
+        "turn/prevStatus": st,
+        "turn/deadlineAt": null
+      };
+
+      if (correct) {
+        const revealedCard = {
+          ...card,
+          placedByTeamId: teamId,
+          placedByTeamName: team?.name || teamId
+        };
+        tl.splice(sub.gapIndex, 0, revealedCard);
+        tl.sort((a, b) => (a.year - b.year) || ((a.monthSort || 0) - (b.monthSort || 0)));
+        updates.timeline = tl;
+        updates[`teams/${teamId}/hand`] = newHand.length > 0 ? newHand : null;
+        updates[`teams/${teamId}/score`] = (team?.score || 0) + 1;
+        updates[`teams/${teamId}/streak`] = (team?.streak || 0) + 1;
+        updates[`teams/${teamId}/correctCount`] = (team?.correctCount || 0) + 1;
+        addLog(`回合 #${tk}：【${team?.name}】答對《${card.title}》(${card.year})${sameYearHit ? " [同年份雙向判定]" : ""}`, "ok");
+      } else {
+        discardPile.push(sub.cardId);
+        if (drawPile.length > 0) {
+          const nextId = drawPile.pop();
+          newHand.push(nextId);
+          drewReplacement = true;
+        }
+        updates["deckState/drawPile"] = drawPile;
+        updates["deckState/discardPile"] = discardPile;
+        updates[`teams/${teamId}/hand`] = newHand.length > 0 ? newHand : null;
+        updates[`teams/${teamId}/streak`] = 0;
+        updates[`teams/${teamId}/wrongCount`] = (team?.wrongCount || 0) + 1;
+        addLog(`回合 #${tk}：【${team?.name}】答錯《${card.title}》(${card.year})，${drewReplacement ? "已補抽 1 張" : "牌庫已空無補牌"}`, "warn");
+      }
+
+      updates.lastResult = {
+        turnKey: tk,
+        turnNonce: roomData.turn.turnNonce,
+        teamId,
+        teamName: team?.name || teamId,
+        teamColor: team?.badgeColor || "#1E4D3B",
+        cardId: card.id,
+        title: card.title,
+        year: card.year,
+        displayDate: card.displayDate,
+        fact: card.fact,
+        category: card.category,
+        icon: card.icon,
+        gapIndex: sub.gapIndex,
+        correct,
+        sameYearHit,
+        drewReplacement,
+        timedOut: false,
+        prevStatus: st,
+        resolvedAt: serverTimestamp()
+      };
+
+      try {
+        await update(ref(db, `rooms/${roomCode}`), updates);
+      } catch (err) {
+        processedTurnKeys.delete(tk);
+        addLog(`判定寫入失敗：${err.code || err.message}`, "err");
+      }
+    }
+
+    async function nextTurn() {
+      const t = roomData.turn;
+      if (!t) return;
+      const order = toArray(t.order);
+      const prevStatus = t.prevStatus || "playing";
+      const nextIdx = (t.orderIndex + 1) % order.length;
+      const timerSec = t.timerSec || 0;
+      const nextNonce = (t.turnNonce || 0) + 1;
+
+      if (nextIdx === 0) {
+        const emptyTeams = order.filter((tid) => getTeamHand(roomData.teams?.[tid]).length === 0);
+        if (emptyTeams.length === 1) {
+          await update(ref(db, `rooms/${roomCode}`), {
+            "meta/status": "finished",
+            "turn/phase": "ended",
+            "turn/winnerTeamId": emptyTeams[0],
+            "turn/deadlineAt": null
+          });
+          addLog(`遊戲結束！冠軍：【${roomData.teams?.[emptyTeams[0]]?.name || emptyTeams[0]}】`, "ok");
+          return;
+        }
+        if (emptyTeams.length >= 2) {
+          const drawPile = toArray(roomData.deckState?.drawPile);
+          if (drawPile.length >= emptyTeams.length) {
+            const updates = {
+              "meta/status": "tiebreaker",
+              turn: {
+                turnNonce: nextNonce,
+                turnKey: String(nextNonce),
+                activeTeamId: emptyTeams[0],
+                phase: "awaiting_play",
+                order: emptyTeams,
+                orderIndex: 0,
+                round: (t.round || 1) + 1,
+                prevStatus: "tiebreaker",
+                timerSec,
+                tiebreakerTeams: emptyTeams,
+                deadlineAt: timerSec > 0 ? serverNow() + timerSec * 1000 : null
+              }
+            };
+            for (const tid of emptyTeams) {
+              const drawn = drawPile.pop();
+              updates[`teams/${tid}/hand`] = [drawn];
+            }
+            updates["deckState/drawPile"] = drawPile;
+            await update(ref(db, `rooms/${roomCode}`), updates);
+            addLog(`進入加牌決勝輪！共 ${emptyTeams.length} 隊同輪清空，各補發 1 張牌。`, "warn");
+            return;
+          } else {
+            await update(ref(db, `rooms/${roomCode}`), {
+              "meta/status": "finished",
+              "turn/phase": "ended",
+              "turn/tieWinners": emptyTeams,
+              "turn/deadlineAt": null
+            });
+            addLog(`牌庫不足加牌，${emptyTeams.length} 隊並列冠軍結束！`, "warn");
+            return;
+          }
+        }
+      }
+
+      const nextTeamId = order[nextIdx];
+      await update(ref(db, `rooms/${roomCode}`), {
+        "meta/status": prevStatus,
+        turn: {
+          turnNonce: nextNonce,
+          turnKey: String(nextNonce),
+          activeTeamId: nextTeamId,
+          phase: "awaiting_play",
+          order,
+          orderIndex: nextIdx,
+          round: nextIdx === 0 ? (t.round || 1) + 1 : (t.round || 1),
+          prevStatus,
+          timerSec,
+          tiebreakerTeams: prevStatus === "tiebreaker" ? order : null,
+          deadlineAt: timerSec > 0 ? serverNow() + timerSec * 1000 : null
+        }
+      });
+    }
+
+    async function togglePause() {
+      const m = roomData.meta;
+      const t = roomData.turn;
+      if (!m || !t) return;
+      if (m.status === "paused") {
+        const resumeStatus = t.prevStatus || "playing";
+        const rem = t.pausedRemainingSec || 0;
+        await update(ref(db, `rooms/${roomCode}`), {
+          "meta/status": resumeStatus,
+          "turn/deadlineAt": rem > 0 ? serverNow() + rem * 1000 : null,
+          "turn/pausedRemainingSec": null
+        });
+        addLog("已恢復遊戲", "info");
+      } else if (m.status === "playing" || m.status === "tiebreaker") {
+        const rem = t.deadlineAt ? Math.max(1, Math.ceil((t.deadlineAt - serverNow()) / 1000)) : 0;
+        await update(ref(db, `rooms/${roomCode}`), {
+          "meta/status": "paused",
+          "turn/prevStatus": m.status,
+          "turn/pausedRemainingSec": rem > 0 ? rem : null,
+          "turn/deadlineAt": null
+        });
+        addLog("已暫停遊戲", "info");
+      }
+    }
+
+    async function skipTurn() {
+      const t = roomData.turn;
+      if (!t || !roomData.meta) return;
+      const st = roomData.meta.status;
+      if (st !== "playing" && st !== "tiebreaker" && st !== "paused") return;
+      const prevStatus = st === "paused" ? (t.prevStatus || "playing") : st;
+      processedTurnKeys.add(t.turnKey);
+      const team = roomData.teams?.[t.activeTeamId];
+      await update(ref(db, `rooms/${roomCode}`), {
+        "meta/status": "revealing",
+        "turn/phase": "revealed",
+        "turn/prevStatus": prevStatus,
+        "turn/deadlineAt": null,
+        lastResult: {
+          turnKey: t.turnKey,
+          turnNonce: t.turnNonce,
+          teamId: t.activeTeamId,
+          teamName: team?.name || t.activeTeamId,
+          teamColor: team?.badgeColor || "#1E4D3B",
+          timedOut: true,
+          correct: false,
+          prevStatus,
+          resolvedAt: serverTimestamp()
+        }
+      });
+      addLog(`老師強制跳過【${team?.name}】的回合。`, "warn");
+    }
+
+    async function resetToLobby() {
+      if (!roomCode || !roomData.meta) return;
+      const updates = {
+        "meta/status": "lobby",
+        "meta/locked": false,
+        timeline: null,
+        turn: null,
+        lastResult: null,
+        submissions: null,
+        "deckState/drawPile": [],
+        "deckState/discardPile": []
+      };
+      for (const tid of Object.keys(roomData.teams || {})) {
+        updates[`teams/${tid}/score`] = 0;
+        updates[`teams/${tid}/streak`] = 0;
+        updates[`teams/${tid}/correctCount`] = 0;
+        updates[`teams/${tid}/wrongCount`] = 0;
+        updates[`teams/${tid}/hand`] = null;
+      }
+      processedTurnKeys = new Set();
+      await update(ref(db, `rooms/${roomCode}`), updates);
+      addLog("已重置房間回到大廳（保留已加入小隊）。", "ok");
+    }
+
+    // === RENDER HOST ===
+    function renderHost() {
+      const m = roomData.meta;
+      if (!m) return;
+      const st = m.status;
+      $("hostStatusBadge").textContent = statusLabel(st);
+      $("hostLockBadge").textContent = m.locked ? "🔒 已鎖定房間" : "🔓 開放加入中";
+      const drawLen = toArray(roomData.deckState?.drawPile).length;
+      const totalCards = Object.keys(roomData.deckState?.cards || {}).length || SAMPLE_CARDS.length;
+      $("hostDeckBadge").textContent = st === "lobby" ? `範例牌庫：${totalCards} 張` : `牌庫剩餘：${drawLen} 張`;
+
+      $("hostLobbyPanel").classList.toggle("hidden", st !== "lobby");
+      $("hostGamePanel").classList.toggle("hidden", !(st === "playing" || st === "paused" || st === "revealing" || st === "tiebreaker"));
+      $("hostFinishedPanel").classList.toggle("hidden", st !== "finished");
+
+      const teamEntries = Object.entries(roomData.teams || {});
+      $("hostTeamCount").textContent = teamEntries.length;
+      $("hostNoTeamHint").classList.toggle("hidden", teamEntries.length > 0);
+      $("btnStartGame").disabled = teamEntries.length === 0;
+
+      if (st === "lobby") {
+        $("hostLobbyTeams").innerHTML = teamEntries.map(([tid, tm]) => `
+          <div class="team-chip">
+            <div class="row-actions" style="gap:8px;">
+              <span class="team-dot" style="background:${esc(tm.badgeColor || "#1E4D3B")};"></span>
+              <div>
+                <div style="font-weight:800;">${esc(tm.name)}</div>
+                <div class="muted" style="font-size:0.74rem;">${tm.online ? "🟢 線上" : "⚪ 離線"}</div>
+              </div>
+            </div>
+            <button class="btn btn-sm btn-danger" data-kick="${esc(tid)}">移除</button>
+          </div>
+        `).join("");
+        $("hostLobbyTeams").querySelectorAll("[data-kick]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            remove(ref(db, `rooms/${roomCode}/teams/${btn.dataset.kick}`)).catch((e) => addLog(e.message, "err"));
+          });
+        });
+      }
+
+      if (st === "playing" || st === "paused" || st === "revealing" || st === "tiebreaker") {
+        const t = roomData.turn || {};
+        const activeTeam = roomData.teams?.[t.activeTeamId];
+        const banner = $("hostTurnBanner");
+        banner.className = "turn-banner " + (st === "tiebreaker" ? "tiebreaker" : "wait");
+        if (st === "paused") {
+          $("hostTurnText").textContent = `⏸ 遊戲已暫停（原輪到：${activeTeam?.name || "—"}）`;
+        } else if (st === "revealing") {
+          $("hostTurnText").textContent = `🔎 揭曉結果｜第 ${t.round || 1} 輪・回合 #${t.turnKey || 1}`;
+        } else if (st === "tiebreaker") {
+          $("hostTurnText").textContent = `🔥 加牌決勝輪｜輪到【${activeTeam?.name || "—"}】出牌！`;
+        } else {
+          $("hostTurnText").textContent = `🎯 第 ${t.round || 1} 輪・回合 #${t.turnKey || 1}｜輪到【${activeTeam?.name || "—"}】出牌`;
+        }
+        $("btnPauseResume").textContent = st === "paused" ? "▶ 繼續" : "⏸ 暫停";
+        $("btnPauseResume").disabled = st === "revealing";
+        $("btnSkipTurn").disabled = st === "revealing";
+
+        const rb = $("hostRevealBox");
+        if (st === "revealing" && roomData.lastResult) {
+          const r = roomData.lastResult;
+          rb.className = "reveal-box " + (r.correct ? "ok" : "bad");
+          if (r.timedOut) {
+            rb.innerHTML = `<h3>⏭ 回合跳過</h3><p>【${esc(r.teamName)}】本回合未完成出牌，手牌維持不變。</p>`;
+          } else if (r.invalid) {
+            rb.innerHTML = `<h3>⚠️ 異常提交已攔截</h3><p>老師端驗證未通過（卡牌不在手牌或位置無效）。</p>`;
+          } else {
+            rb.innerHTML = `
+              <div class="pill ${r.correct ? "pill-ok" : "pill-bad"}">${r.correct ? "✅ 放置正確！" : "❌ 放置錯誤！"}${r.sameYearHit ? "（同年份雙向判定算對）" : ""}</div>
+              <h2 class="mt-2">${esc(r.icon || "")} ${esc(r.title)}</h2>
+              <div class="reveal-year">${esc(r.displayDate || r.year)}</div>
+              <p class="muted" style="max-width:600px; margin:6px auto 12px;">${esc(r.fact || "")}</p>
+              <div class="muted" style="font-size:0.84rem;">
+                出牌小隊：<strong>${esc(r.teamName)}</strong>｜
+                ${r.correct ? "已加入時間線並 +1 分！" : (r.drewReplacement ? "已棄置此牌並補抽 1 張新牌。" : "已棄置此牌（牌庫已空無補牌）。")}
+              </div>
+            `;
+          }
+          rb.innerHTML += `<div class="mt-3"><button class="btn btn-primary btn-lg" id="btnNextTurn">下一回合 →</button></div>`;
+          rb.classList.remove("hidden");
+          $("btnNextTurn").addEventListener("click", () => nextTurn().catch((e) => showAlert(e.message, "bad")));
+        } else {
+          rb.classList.add("hidden");
+        }
+
+        $("hostTlCount").textContent = roomData.timeline.length;
+        const newestId = roomData.lastResult?.correct ? roomData.lastResult.cardId : null;
+        $("hostTimelineRail").innerHTML = roomData.timeline.map((c) => `
+          <div class="tl-card ${c.id === newestId ? "newest" : ""}">
+            <div>
+              <div class="tl-year">${esc(c.year)}</div>
+              <div class="tl-date">${esc(c.displayDate || "")}</div>
+              <div class="tl-title">${esc(c.icon || "")} ${esc(c.title)}</div>
+            </div>
+            <div class="tl-meta">
+              <span>${esc(c.category || "")}</span>
+              <span>${esc(c.placedByTeamName || "")}</span>
+            </div>
+          </div>
+        `).join("");
+
+        $("hostScoreboard").innerHTML = teamEntries
+          .sort((a, b) => getTeamHand(a[1]).length - getTeamHand(b[1]).length || (b[1].score || 0) - (a[1].score || 0))
+          .map(([tid, tm]) => `
+            <div class="team-chip ${tid === t.activeTeamId && st !== "revealing" ? "active" : ""}">
+              <div class="row-actions" style="gap:8px;">
+                <span class="team-dot" style="background:${esc(tm.badgeColor || "#1E4D3B")};"></span>
+                <div>
+                  <div style="font-weight:800;">${esc(tm.name)} ${tm.online ? "🟢" : "⚪"}</div>
+                  <div class="muted" style="font-size:0.76rem;">答對 ${tm.correctCount || 0} / 答錯 ${tm.wrongCount || 0}｜連勝 ${tm.streak || 0}</div>
+                </div>
+              </div>
+              <div style="text-align:right;">
+                <div style="font-weight:900; color:var(--pine-dark);">剩 ${getTeamHand(tm).length} 張</div>
+                <div class="muted" style="font-size:0.74rem;">${tm.score || 0} 分</div>
+              </div>
+            </div>
+          `).join("");
+      }
+
+      if (st === "finished") {
+        renderPodium("hostWinnerHeading", "hostPodium");
+      }
+    }
+
+    function renderPodium(headingId, tableId) {
+      const t = roomData.turn || {};
+      const entries = Object.entries(roomData.teams || {})
+        .sort((a, b) => getTeamHand(a[1]).length - getTeamHand(b[1]).length || (b[1].score || 0) - (a[1].score || 0));
+      if (t.winnerTeamId && roomData.teams?.[t.winnerTeamId]) {
+        $(headingId).textContent = `🏆 恭喜【${roomData.teams[t.winnerTeamId].name}】率先清空手牌奪冠！`;
+      } else if (t.tieWinners && toArray(t.tieWinners).length > 0) {
+        const names = toArray(t.tieWinners).map((id) => roomData.teams?.[id]?.name || id).join("、");
+        $(headingId).textContent = `🏆 牌庫抽盡，並列冠軍：${names}`;
+      } else {
+        $(headingId).textContent = "🏆 遊戲結束！";
+      }
+      $(tableId).innerHTML = `
+        <table class="podium-table">
+          <thead><tr><th>名次</th><th>小隊</th><th>剩餘手牌</th><th>答對 / 答錯</th><th>總得分</th></tr></thead>
+          <tbody>
+            ${entries.map(([tid, tm], i) => `
+              <tr>
+                <td><strong>${i === 0 ? "🥇 1" : i === 1 ? "🥈 2" : i === 2 ? "🥉 3" : i + 1}</strong></td>
+                <td><span class="team-dot" style="display:inline-block; vertical-align:middle; margin-right:6px; background:${esc(tm.badgeColor || "#1E4D3B")};"></span>${esc(tm.name)}</td>
+                <td>${getTeamHand(tm).length} 張</td>
+                <td>${tm.correctCount || 0} / ${tm.wrongCount || 0}</td>
+                <td><strong>${tm.score || 0}</strong></td>
+              </tr>
+            `).join("")}
+          </tbody>
+        </table>
+      `;
+    }
+
+    // === STUDENT LOGIC ===
+    async function joinRoom() {
+      clearAlert();
+      if (!myUid) return;
+      const code = $("joinCodeInput").value.trim().toUpperCase();
+      const name = $("joinNameInput").value.trim();
+      if (!/^[A-HJ-NP-Z2-9]{6}$/.test(code)) {
+        showAlert("請輸入正確的 6 碼大寫房號（不含 I、O、0、1）。", "warn");
+        return;
+      }
+      if (!name || name.length > 20) {
+        showAlert("請輸入 1 到 20 字的小隊名稱。", "warn");
+        return;
+      }
+
+      try {
+        const metaSnap = await get(ref(db, `rooms/${code}/meta`));
+        if (!metaSnap.exists()) {
+          showAlert(`找不到房間「${code}」，請確認房號是否正確。`, "bad");
+          return;
+        }
+        const meta = metaSnap.val();
+        const key = `stl_team_${code}`;
+        const existingTid = localStorage.getItem(key);
+        if (existingTid) {
+          const tSnap = await get(ref(db, `rooms/${code}/teams/${existingTid}`));
+          if (tSnap.exists() && tSnap.val().ownerUid === myUid) {
+            myTeamId = existingTid;
+            localStorage.setItem("stl_last_team", JSON.stringify({ roomCode: code, teamId: myTeamId, teamName: tSnap.val().name }));
+            enterStudent(code, myTeamId);
+            return;
+          }
+        }
+
+        if (meta.locked || meta.status !== "lobby") {
+          showAlert(`此房間目前「${statusLabel(meta.status)}」或已鎖定，無法加入新小隊。`, "warn");
+          return;
+        }
+
+        const tid = "t_" + Math.random().toString(36).slice(2, 10);
+        await set(ref(db, `rooms/${code}/teams/${tid}`), {
+          name,
+          ownerUid: myUid,
+          badgeColor: selectedColor,
+          score: 0,
+          streak: 0,
+          correctCount: 0,
+          wrongCount: 0,
+          online: true,
+          lastSeen: serverTimestamp()
+        });
+        localStorage.setItem(key, tid);
+        localStorage.setItem("stl_last_team", JSON.stringify({ roomCode: code, teamId: tid, teamName: name }));
+        enterStudent(code, tid);
+      } catch (err) {
+        showAlert(`加入房間失敗：${err.code || err.message}`, "bad");
+      }
+    }
+
+    function enterStudent(code, tid) {
+      clearSubs();
+      roomCode = code;
+      myTeamId = tid;
+      selectedCardId = null;
+      selectedGapIndex = null;
+      submittingTurnKey = null;
+      roomData = { meta: null, teams: {}, timeline: [], turn: null, lastResult: null, deckPublic: {}, deckState: null, submissions: {} };
+      $("stuRoomBadge").textContent = `房號：${code}`;
+      switchView("student");
+      registerPresence(code, tid);
+
+      subscribe(`rooms/${code}/meta`, (s) => { roomData.meta = s.val(); renderStudent(); });
+      subscribe(`rooms/${code}/teams`, (s) => {
+        roomData.teams = s.val() || {};
+        if (!roomData.teams[tid]) {
+          showAlert("本小隊已被老師移除或房間已重置。", "warn");
+          localStorage.removeItem(`stl_team_${code}`);
+          switchView("landing");
+          clearSubs();
+          return;
+        }
+        renderStudent();
+      });
+      subscribe(`rooms/${code}/timeline`, (s) => { roomData.timeline = toArray(s.val()); renderStudent(); });
+      subscribe(`rooms/${code}/turn`, (s) => {
+        const prevKey = roomData.turn?.turnKey;
+        roomData.turn = s.val();
+        if (roomData.turn?.turnKey !== prevKey) {
+          selectedCardId = null;
+          selectedGapIndex = null;
+          submittingTurnKey = null;
+        }
+        renderStudent();
+      });
+      subscribe(`rooms/${code}/lastResult`, (s) => { roomData.lastResult = s.val(); renderStudent(); });
+      subscribe(`rooms/${code}/deckPublic`, (s) => { roomData.deckPublic = s.val() || {}; renderStudent(); });
+      startTimerLoop();
+    }
+
+    function renderStudent() {
+      const m = roomData.meta;
+      const me = roomData.teams?.[myTeamId];
+      if (!m || !me) return;
+
+      const myHand = getTeamHand(me);
+      $("stuMyDot").style.background = me.badgeColor || "#1E4D3B";
+      $("stuMyName").textContent = me.name;
+      $("stuHandBadge").textContent = `手牌：${myHand.length}`;
+      $("stuScoreBadge").textContent = `得分：${me.score || 0}`;
+      if (document.activeElement !== $("stuEditName")) {
+        $("stuEditName").value = me.name;
+      }
+
+      const st = m.status;
+      $("stuLobbyPanel").classList.toggle("hidden", st !== "lobby");
+      $("stuGamePanel").classList.toggle("hidden", !(st === "playing" || st === "paused" || st === "revealing" || st === "tiebreaker"));
+      $("stuFinishedPanel").classList.toggle("hidden", st !== "finished");
+
+      if (st === "lobby") {
+        $("stuLobbyTeams").innerHTML = Object.entries(roomData.teams || {}).map(([tid, tm]) => `
+          <div class="team-chip ${tid === myTeamId ? "active" : ""}">
+            <div class="row-actions" style="gap:8px;">
+              <span class="team-dot" style="background:${esc(tm.badgeColor || "#1E4D3B")};"></span>
+              <strong>${esc(tm.name)}${tid === myTeamId ? "（本隊）" : ""}</strong>
+            </div>
+            <span class="muted" style="font-size:0.76rem;">${tm.online ? "🟢" : "⚪"}</span>
+          </div>
+        `).join("");
+        return;
+      }
+
+      if (st === "finished") {
+        renderPodium("stuWinnerHeading", "stuPodium");
+        return;
+      }
+
+      const t = roomData.turn || {};
+      const isMyTurn = (st === "playing" || st === "tiebreaker") && t.phase === "awaiting_play" && t.activeTeamId === myTeamId;
+      const alreadySubmitted = isMyTurn && submittingTurnKey === t.turnKey;
+      const activeTeam = roomData.teams?.[t.activeTeamId];
+
+      const banner = $("stuTurnBanner");
+      if (isMyTurn) {
+        banner.className = "turn-banner " + (st === "tiebreaker" ? "tiebreaker" : "mine");
+        $("stuTurnText").textContent = alreadySubmitted
+          ? "✅ 已送出！等待老師端判定並揭曉…"
+          : (st === "tiebreaker" ? "🔥 加牌決勝輪！輪到你們出牌！" : "🔥 輪到你們出牌！先選一張手牌，再點時間線空隙。");
+      } else if (st === "paused") {
+        banner.className = "turn-banner wait";
+        $("stuTurnText").textContent = "⏸ 老師已暫停遊戲，請稍候…";
+      } else if (st === "revealing") {
+        banner.className = "turn-banner wait";
+        $("stuTurnText").textContent = "🔎 揭曉答案中，請看大螢幕討論…";
+      } else {
+        banner.className = "turn-banner wait";
+        $("stuTurnText").textContent = `👀 等待【${activeTeam?.name || "其他小隊"}】出牌中…`;
+      }
+
+      const rb = $("stuRevealBox");
+      if (st === "revealing" && roomData.lastResult) {
+        const r = roomData.lastResult;
+        rb.className = "reveal-box " + (r.correct ? "ok" : "bad");
+        if (r.timedOut) {
+          rb.innerHTML = `<h3>⏭ 回合跳過</h3><p>【${esc(r.teamName)}】本回合已跳過。</p>`;
+        } else if (r.invalid) {
+          rb.innerHTML = `<h3>⚠️ 提交異常</h3><p>老師端已攔截此次異常操作。</p>`;
+        } else {
+          rb.innerHTML = `
+            <div class="pill ${r.correct ? "pill-ok" : "pill-bad"}">${r.correct ? "✅ 答對了！" : "❌ 答錯了！"}${r.sameYearHit ? "（同年份雙向算對）" : ""}</div>
+            <h3 class="mt-2">${esc(r.icon || "")} ${esc(r.title)}</h3>
+            <div class="reveal-year">${esc(r.displayDate || r.year)}</div>
+            <p class="muted" style="font-size:0.86rem;">${esc(r.fact || "")}</p>
+          `;
+        }
+        rb.classList.remove("hidden");
+      } else {
+        rb.classList.add("hidden");
+      }
+
+      const showGaps = isMyTurn && !alreadySubmitted && !!selectedCardId;
+      $("stuGapHint").textContent = showGaps ? "👇 請點選你要插入的虛線空隙" : "由早到晚排列 ➡";
+      const tl = roomData.timeline;
+      const newestId = roomData.lastResult?.correct ? roomData.lastResult.cardId : null;
+      let tlHtml = "";
+      for (let i = 0; i <= tl.length; i++) {
+        if (showGaps) {
+          const gLabel = i === 0 ? "最左" : i === tl.length ? "最右" : "此處";
+          tlHtml += `<button type="button" class="gap-btn ${selectedGapIndex === i ? "selected" : ""}" data-gap="${i}">
+            <span>${selectedGapIndex === i ? "✓" : "＋"}</span>
+            <span>${gLabel}</span>
+          </button>`;
+        }
+        if (i < tl.length) {
+          const c = tl[i];
+          tlHtml += `
+            <div class="tl-card ${c.id === newestId ? "newest" : ""}">
+              <div>
+                <div class="tl-year">${esc(c.year)}</div>
+                <div class="tl-date">${esc(c.displayDate || "")}</div>
+                <div class="tl-title">${esc(c.icon || "")} ${esc(c.title)}</div>
+              </div>
+              <div class="tl-meta"><span>${esc(c.category || "")}</span></div>
+            </div>
+          `;
+        }
+      }
+      $("stuTimelineRail").innerHTML = tlHtml;
+      if (showGaps) {
+        $("stuTimelineRail").querySelectorAll("[data-gap]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            selectedGapIndex = parseInt(btn.dataset.gap, 10);
+            renderStudent();
+          });
+        });
+      }
+
+      $("stuEmptyHandMsg").classList.toggle("hidden", myHand.length > 0);
+      $("stuHandGrid").innerHTML = myHand.map((cid) => {
+        const card = roomData.deckPublic?.[cid] || { id: cid, title: `卡牌 ${cid}`, icon: "📜", category: "未分類", hint: "" };
+        const isSel = selectedCardId === cid;
+        return `
+          <button type="button" class="hand-card ${isSel ? "selected" : ""}" data-cid="${esc(cid)}" ${isMyTurn && !alreadySubmitted ? "" : "disabled"}>
+            <div class="hc-icon">${esc(card.icon || "📜")}</div>
+            <div class="pill pill-pine" style="align-self:flex-start;">${esc(card.category || "")}</div>
+            <div class="hc-title">${esc(card.title)}</div>
+            <div class="hc-hint">${esc(card.hint || "")}</div>
+            <div class="hc-mystery">年份：？？？</div>
+          </button>
+        `;
+      }).join("");
+
+      if (isMyTurn && !alreadySubmitted) {
+        $("stuHandGrid").querySelectorAll("[data-cid]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            selectedCardId = btn.dataset.cid;
+            renderStudent();
+          });
+        });
+      }
+
+      const bar = $("stuSubmitBar");
+      if (isMyTurn && !alreadySubmitted && selectedCardId) {
+        const card = roomData.deckPublic?.[selectedCardId];
+        let posDesc = "請先點選上方時間線的虛線空隙";
+        if (selectedGapIndex !== null) {
+          if (selectedGapIndex === 0 && tl[0]) posDesc = `早於 ${tl[0].year}（最左）`;
+          else if (selectedGapIndex === tl.length && tl[tl.length - 1]) posDesc = `晚於 ${tl[tl.length - 1].year}（最右）`;
+          else if (tl[selectedGapIndex - 1] && tl[selectedGapIndex]) posDesc = `${tl[selectedGapIndex - 1].year} ～ ${tl[selectedGapIndex].year} 之間`;
+          else posDesc = `位置 #${selectedGapIndex}`;
+        }
+        $("stuSubmitSummary").textContent = `《${card?.title || selectedCardId}》→ ${posDesc}`;
+        $("btnStuSubmit").disabled = selectedGapIndex === null;
+        bar.classList.remove("hidden");
+      } else {
+        bar.classList.add("hidden");
+      }
+    }
+
+    async function submitMove() {
+      clearAlert();
+      const t = roomData.turn;
+      if (!t || !selectedCardId || selectedGapIndex === null || submittingTurnKey === t.turnKey) return;
+      submittingTurnKey = t.turnKey;
+      $("btnStuSubmit").disabled = true;
+      renderStudent();
+      try {
+        await set(ref(db, `rooms/${roomCode}/submissions/${t.turnKey}`), {
+          teamId: myTeamId,
+          uid: myUid,
+          cardId: selectedCardId,
+          gapIndex: selectedGapIndex,
+          submittedAt: serverTimestamp()
+        });
+      } catch (err) {
+        submittingTurnKey = null;
+        showAlert(`送出失敗：${err.code || err.message}（若顯示已逾時或非本隊回合，請看大螢幕狀態）`, "bad");
+        renderStudent();
+      }
+    }
+
+    // Countdown Timer
+    function startTimerLoop() {
+      if (timerInterval) clearInterval(timerInterval);
+      timerInterval = setInterval(() => {
+        const m = roomData.meta;
+        const t = roomData.turn;
+        const show = m && (m.status === "playing" || m.status === "tiebreaker") && t?.phase === "awaiting_play" && t?.deadlineAt;
+        const hEl = $("hostTimer");
+        const sEl = $("stuTimer");
+        if (!show) {
+          hEl.classList.add("hidden");
+          sEl.classList.add("hidden");
+          return;
+        }
+        const sec = Math.max(0, Math.ceil((t.deadlineAt - serverNow()) / 1000));
+        [hEl, sEl].forEach((el) => {
+          el.textContent = `${sec}s`;
+          el.classList.remove("hidden");
+          el.classList.toggle("urgent", sec <= 5);
+        });
+      }, 250);
+    }
+
+    // Events
+    $("btnCreateRoom").addEventListener("click", createRoom);
+    $("btnResumeHost").addEventListener("click", () => {
+      const c = localStorage.getItem("stl_host_room");
+      if (c) resumeHost(c);
+    });
+    $("btnForgetHost").addEventListener("click", () => {
+      localStorage.removeItem("stl_host_room");
+      refreshResumeBoxes();
+    });
+    $("btnJoinRoom").addEventListener("click", joinRoom);
+    $("btnResumeTeam").addEventListener("click", () => {
+      try {
+        const obj = JSON.parse(localStorage.getItem("stl_last_team") || "{}");
+        if (obj.roomCode && obj.teamId) {
+          enterStudent(obj.roomCode, obj.teamId);
+        }
+      } catch (_) {}
+    });
+    $("btnSwitchHome").addEventListener("click", () => {
+      clearSubs();
+      clearAlert();
+      switchView("landing");
+    });
+
+    $("btnCopyJoinLink").addEventListener("click", async () => {
+      const url = getJoinUrl(roomCode);
+      try {
+        await navigator.clipboard.writeText(url);
+        $("btnCopyJoinLink").textContent = "✅ 已複製連結";
+        setTimeout(() => { $("btnCopyJoinLink").textContent = "📋 複製加入連結"; }, 1800);
+      } catch (_) {
+        prompt("請複製以下連結給學生：", url);
+      }
+    });
+    $("btnShowQr").addEventListener("click", openQrModal);
+    $("hostQrBox").addEventListener("click", openQrModal);
+    $("btnCloseQrModal").addEventListener("click", closeQrModal);
+    $("qrModal").addEventListener("click", (e) => {
+      if (e.target === $("qrModal")) closeQrModal();
+    });
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") closeQrModal();
+    });
+
+    $("btnToggleLog").addEventListener("click", () => $("hostLogDrawer").classList.toggle("hidden"));
+    $("btnRunSelfTest").addEventListener("click", runRulesSelfTest);
+    $("btnStartGame").addEventListener("click", startGame);
+    $("btnToggleLock").addEventListener("click", async () => {
+      if (!roomData.meta) return;
+      await update(ref(db, `rooms/${roomCode}/meta`), { locked: !roomData.meta.locked });
+    });
+    $("btnPauseResume").addEventListener("click", () => togglePause().catch((e) => showAlert(e.message, "bad")));
+    $("btnSkipTurn").addEventListener("click", () => skipTurn().catch((e) => showAlert(e.message, "bad")));
+    $("btnResetGame").addEventListener("click", () => {
+      if (confirm("確定重置目前對局回到大廳？（會保留已加入的小隊）")) {
+        resetToLobby().catch((e) => showAlert(e.message, "bad"));
+      }
+    });
+    $("btnFinishReset").addEventListener("click", () => resetToLobby().catch((e) => showAlert(e.message, "bad")));
+
+    $("btnStuRename").addEventListener("click", async () => {
+      const val = $("stuEditName").value.trim();
+      if (!val || val.length > 20) {
+        showAlert("隊名需為 1 到 20 字。", "warn");
+        return;
+      }
+      try {
+        await set(ref(db, `rooms/${roomCode}/teams/${myTeamId}/name`), val);
+        localStorage.setItem("stl_last_team", JSON.stringify({ roomCode, teamId: myTeamId, teamName: val }));
+        showAlert("已更新小隊名稱。", "ok");
+        setTimeout(clearAlert, 1600);
+      } catch (e) {
+        showAlert(`修改隊名失敗：${e.code || e.message}`, "bad");
+      }
+    });
+    $("btnStuSubmit").addEventListener("click", submitMove);
+  </script>
+</body>
+</html>
