@@ -242,6 +242,19 @@
     .form-row { margin-bottom: 14px; }
 
     .squad-picker { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+    .join-card-landscape {
+      max-width: 920px;
+      margin: 0 auto;
+    }
+    .join-landscape-grid {
+      display: grid;
+      grid-template-columns: 1.05fr 1fr;
+      gap: 20px;
+      align-items: start;
+    }
+    @media (max-width: 760px) {
+      .join-landscape-grid { grid-template-columns: 1fr; }
+    }
     @media (max-width: 480px) { .squad-picker { grid-template-columns: repeat(2, 1fr); } }
     .squad-btn {
       padding: 12px 8px;
@@ -277,25 +290,80 @@
     .current-card .c-title { font-size: 1.35rem; font-weight: 900; color: var(--pine-dark); margin: 4px 0 8px; }
     .current-card .c-hint { font-size: 0.96rem; color: #434945; max-width: 620px; margin: 0 auto; }
 
-    .timeline-wrap { display: flex; flex-direction: column; gap: 8px; align-items: stretch; }
+    .timeline-shell {
+      position: relative;
+      background: #fbf8f0;
+      border: 1.5px solid var(--border);
+      border-radius: 14px;
+      padding: 12px;
+    }
+    .timeline-axis-hint {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.82rem;
+      font-weight: 800;
+      color: var(--pine-dark);
+      margin-bottom: 8px;
+      gap: 8px;
+    }
+    .timeline-wrap {
+      display: flex;
+      flex-direction: row;
+      align-items: stretch;
+      gap: 8px;
+      overflow-x: auto;
+      padding: 6px 4px 12px;
+      scroll-snap-type: x proximity;
+    }
     .slot-btn {
-      width: 100%; padding: 9px 12px; border: 2px dashed var(--pine);
-      border-radius: 10px; background: var(--pine-soft); color: var(--pine-dark);
-      font-weight: 800; font-size: 0.9rem; cursor: pointer; transition: background 0.12s, transform 0.08s;
+      flex: 0 0 auto;
+      min-width: 86px;
+      min-height: 118px;
+      padding: 10px 8px;
+      border: 2px dashed var(--pine);
+      border-radius: 10px;
+      background: var(--pine-soft);
+      color: var(--pine-dark);
+      font-weight: 800;
+      font-size: 0.82rem;
+      cursor: pointer;
+      transition: background 0.12s, transform 0.08s;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      gap: 4px;
+      scroll-snap-align: center;
     }
-    .slot-btn:hover:not(:disabled) { background: #cfe3d6; transform: scale(1.01); }
-    .slot-btn:disabled { opacity: 0.4; border-style: solid; cursor: not-allowed; }
+    .slot-btn:hover:not(:disabled) { background: #cfe3d6; transform: translateY(-2px); }
+    .slot-btn:disabled { opacity: 0.38; border-style: solid; cursor: not-allowed; }
     .tl-card {
-      background: #fff; border: 1.5px solid var(--border); border-left: 6px solid var(--pine);
-      border-radius: 10px; padding: 10px 14px; display: flex; gap: 12px; align-items: center;
+      flex: 0 0 195px;
+      max-width: 210px;
+      background: #fff;
+      border: 1.5px solid var(--border);
+      border-top: 5px solid var(--pine);
+      border-radius: 10px;
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      scroll-snap-align: center;
     }
-    .tl-card.just-added { border-color: var(--ok); border-left-color: var(--ok); background: var(--ok-bg); }
+    .tl-card.just-added { border-color: var(--ok); border-top-color: var(--ok); background: var(--ok-bg); }
     .tl-year {
-      min-width: 72px; font-size: 1.15rem; font-weight: 900; color: var(--amber);
-      text-align: center; background: var(--amber-soft); padding: 6px 8px; border-radius: 8px;
+      font-size: 1.08rem;
+      font-weight: 900;
+      color: var(--amber);
+      text-align: center;
+      background: var(--amber-soft);
+      padding: 4px 8px;
+      border-radius: 8px;
     }
-    .tl-body .t-title { font-weight: 800; font-size: 1rem; color: var(--pine-dark); }
-    .tl-body .t-desc { font-size: 0.85rem; color: var(--muted); }
+    .tl-body .t-title { font-weight: 800; font-size: 0.94rem; color: var(--pine-dark); line-height: 1.35; }
+    .tl-body .t-desc { font-size: 0.78rem; color: var(--muted); line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 
     .hand-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; }
     .hand-card {
@@ -426,53 +494,64 @@
 
     <!-- JOIN -->
     <section id="view-join" class="hidden">
-      <div class="card" style="max-width:600px;margin:0 auto">
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px">
-          <h2 id="join-title" style="margin:0">加入桌次</h2>
-          <span id="join-mode-pill" class="pill amber">個人賽</span>
-        </div>
-        <div id="join-theme-pills" class="theme-pills" style="margin-bottom:6px"></div>
-        <p id="join-theme-desc" class="muted" style="margin-top:0"></p>
-
-        <div class="form-row">
-          <label>選擇所屬小隊（第 1～4 小隊）*</label>
-          <div class="squad-picker" id="join-squad-picker">
-            <button type="button" class="squad-btn" data-sq="1">第 1 小隊</button>
-            <button type="button" class="squad-btn" data-sq="2">第 2 小隊</button>
-            <button type="button" class="squad-btn" data-sq="3">第 3 小隊</button>
-            <button type="button" class="squad-btn" data-sq="4">第 4 小隊</button>
-          </div>
-        </div>
-
-        <div id="join-solo-fields">
-          <div class="grid-2">
-            <div class="form-row">
-              <label for="join-seat">座號（1～60）*</label>
-              <input type="number" id="join-seat" min="1" max="60" placeholder="例如：12" />
+      <div class="card join-card-landscape">
+        <div class="join-landscape-grid">
+          <div>
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px">
+              <h2 id="join-title" style="margin:0">加入桌次</h2>
+              <span id="join-mode-pill" class="pill amber">個人賽</span>
             </div>
+            <div id="join-theme-pills" class="theme-pills" style="margin-bottom:8px"></div>
+            <p id="join-theme-desc" class="muted" style="margin-top:0"></p>
+            <p class="tiny" id="join-tip" style="margin-top:12px">
+              💡 若不小心關閉或重整網頁，只要選回相同的「小隊＋座號」就能無縫接續原本進度。
+            </p>
+          </div>
+          <div>
             <div class="form-row">
-              <label for="join-name">姓名或暱稱（選填）</label>
-              <input type="text" id="join-name" maxlength="16" placeholder="留空預設為「座號 號」" />
+              <label>選擇所屬小隊（第 1～4 小隊）*</label>
+              <div class="squad-picker" id="join-squad-picker">
+                <button type="button" class="squad-btn" data-sq="1">第 1 小隊</button>
+                <button type="button" class="squad-btn" data-sq="2">第 2 小隊</button>
+                <button type="button" class="squad-btn" data-sq="3">第 3 小隊</button>
+                <button type="button" class="squad-btn" data-sq="4">第 4 小隊</button>
+              </div>
+            </div>
+
+            <div id="join-solo-fields">
+              <div class="grid-2">
+                <div class="form-row">
+                  <label for="join-seat">座號（正整數）*</label>
+                  <input type="number" id="join-seat" min="1" step="1" inputmode="numeric" placeholder="例如：12" />
+                </div>
+                <div class="form-row">
+                  <label for="join-name">姓名或暱稱（選填）</label>
+                  <input type="text" id="join-name" maxlength="16" placeholder="留空預設為「座號 號」" />
+                </div>
+              </div>
+            </div>
+
+            <div id="join-team-fields" class="hidden">
+              <div class="grid-2">
+                <div class="form-row">
+                  <label for="join-team-seat">代表座號（正整數）*</label>
+                  <input type="number" id="join-team-seat" min="1" step="1" inputmode="numeric" placeholder="例如：5" />
+                </div>
+                <div class="form-row">
+                  <label for="join-team-name">小隊顯示名稱（選填）</label>
+                  <input type="text" id="join-team-name" maxlength="16" placeholder="留空預設為「第 X 小隊」" />
+                </div>
+              </div>
+            </div>
+
+            <div id="join-error" class="banner err hidden"></div>
+
+            <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:12px">
+              <button class="btn btn-primary" id="btn-do-join">進入遊戲</button>
+              <button class="btn btn-outline hidden" id="btn-cancel-join">返回投影首頁</button>
             </div>
           </div>
         </div>
-
-        <div id="join-team-fields" class="hidden">
-          <div class="form-row">
-            <label for="join-team-name">小隊顯示名稱（選填）</label>
-            <input type="text" id="join-team-name" maxlength="16" placeholder="留空預設為「第 X 小隊」" />
-          </div>
-        </div>
-
-        <div id="join-error" class="banner err hidden"></div>
-
-        <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:12px">
-          <button class="btn btn-primary" id="btn-do-join">進入遊戲</button>
-          <button class="btn btn-outline hidden" id="btn-cancel-join">返回投影首頁</button>
-        </div>
-        <p class="tiny" id="join-tip" style="margin-top:12px">
-          💡 若不小心關閉或重整網頁，只要選回相同的「小隊＋座號」就能無縫接續原本進度。
-        </p>
       </div>
     </section>
 
@@ -497,19 +576,25 @@
       </div>
 
       <div id="solo-play-area" class="hidden">
+        <div class="card" style="padding:14px 16px">
+          <div class="timeline-axis-hint">
+            <span>⬅️ 左側：較早（歷史起點）</span>
+            <h3 style="margin:0;font-size:1rem">共用公開時間線（由左 → 右：早 → 晚）</h3>
+            <span>較晚 ➡️ 右側</span>
+          </div>
+          <div class="timeline-shell">
+            <div id="solo-timeline" class="timeline-wrap"></div>
+          </div>
+        </div>
         <div id="solo-feedback" class="feedback-box hidden"></div>
         <div id="solo-current-box" class="current-card">
           <div class="c-tag" id="solo-card-tag"></div>
           <div class="c-title" id="solo-card-title"></div>
           <div class="c-hint" id="solo-card-hint"></div>
-          <p class="tiny" style="margin:10px 0 0">⬇️ 請點選下方虛線「放在這裡」，決定它發生的先後位置（越上方越早、越下方越晚）</p>
+          <p class="tiny" style="margin:10px 0 0">⬆️ 請點選上方公開時間線的虛線插槽，決定它發生的先後位置（越左越早、越右越晚；放錯會棄牌並補抽新卡）</p>
         </div>
         <div id="solo-next-wrap" class="hidden" style="text-align:center;margin-bottom:14px">
           <button class="btn btn-amber" id="btn-solo-next">➡️ 繼續下一張</button>
-        </div>
-        <div class="card">
-          <h3 style="margin-bottom:10px">我的時間軸（由早 → 晚）</h3>
-          <div id="solo-timeline" class="timeline-wrap"></div>
         </div>
       </div>
 
@@ -541,15 +626,21 @@
       </div>
 
       <div id="team-play-area" class="hidden">
+        <div class="card" style="padding:14px 16px">
+          <div class="timeline-axis-hint">
+            <span>⬅️ 左側：較早（歷史起點）</span>
+            <h3 style="margin:0;font-size:1rem">共用公開時間線（由左 → 右：早 → 晚）</h3>
+            <span>較晚 ➡️ 右側</span>
+          </div>
+          <div class="timeline-shell">
+            <div id="team-timeline" class="timeline-wrap"></div>
+          </div>
+        </div>
         <div id="team-last-banner" class="banner hidden"></div>
         <div class="card" id="team-turn-card">
           <h3 id="team-turn-status"></h3>
           <div id="team-hand" class="hand-grid"></div>
-          <p class="tiny" style="margin:8px 0 0">輪到你們時：先點一張手牌選取，再點下方時間軸的虛線位置放置。</p>
-        </div>
-        <div class="card">
-          <h3>共用時間軸（由早 → 晚）</h3>
-          <div id="team-timeline" class="timeline-wrap"></div>
+          <p class="tiny" style="margin:8px 0 0">輪到你們時：先點一張手牌選取，再點上方公開時間線的虛線位置放置（放錯會棄牌並補抽新卡）。</p>
         </div>
       </div>
 
@@ -1069,6 +1160,7 @@
       $("join-error").classList.add("hidden");
       $("join-seat").value = "";
       $("join-name").value = "";
+      $("join-team-seat").value = "";
       $("join-team-name").value = "";
       document.querySelectorAll("#join-squad-picker .squad-btn").forEach(b => b.classList.remove("active"));
       $("btn-cancel-join").classList.toggle("hidden", !state.teacherUnlocked);
@@ -1119,15 +1211,20 @@
       if (cfg.mode === "solo") {
         seatNo = parseInt($("join-seat").value, 10);
         const rawName = $("join-name").value.trim().slice(0, 16);
-        if (!Number.isInteger(seatNo) || seatNo < 1 || seatNo > 60) {
-          errBox.textContent = "請輸入正確座號（1～60 的整數）。";
+        if (!Number.isInteger(seatNo) || seatNo < 1) {
+          errBox.textContent = "請輸入正確座號（大於 0 的整數）。";
           errBox.classList.remove("hidden");
           return;
         }
         pid = `s${state.joinSquad}_n${seatNo}`;
         displayName = rawName || `${seatNo} 號`;
       } else {
-        seatNo = 0;
+        seatNo = parseInt($("join-team-seat").value, 10);
+        if (!Number.isInteger(seatNo) || seatNo < 1) {
+          errBox.textContent = "小隊賽請務必填寫代表座號（大於 0 的整數）。";
+          errBox.classList.remove("hidden");
+          return;
+        }
         pid = `team_${state.joinSquad}`;
         displayName = $("join-team-name").value.trim().slice(0, 16) || `第 ${state.joinSquad} 小隊`;
       }
@@ -1309,11 +1406,15 @@
       $("solo-done-area").classList.add("hidden");
       $("solo-play-area").classList.remove("hidden");
 
-      let tl = toArr(player.soloTimeline);
+      // 共用公開時間線（優先讀取 game.timeline，若尚未建立則回退 soloAnchor / 個人舊軸）
+      let tl = toArr(game.timeline);
       if (!tl.length && game.soloAnchor) tl = [game.soloAnchor];
+      if (!tl.length) tl = toArr(player.soloTimeline);
       tl = sortByTimeline(tl);
 
-      const displayCardId = state.soloPendingNext ? state.soloLastInserted : pool[curIdx];
+      const deck = toArr(game.deck);
+      const activePool = pool.length ? pool : deck;
+      const displayCardId = state.soloPendingNext ? state.soloLastInserted : activePool[curIdx % Math.max(1, activePool.length)];
       const curCard = CARD_MAP[displayCardId];
       if (!curCard) return;
 
@@ -1330,7 +1431,7 @@
       let html = "";
       for (let i = 0; i <= tl.length; i++) {
         if (!state.soloPendingNext) {
-          const label = i === 0 ? "⬆️ 放在最前面（最早）" : (i === tl.length ? "⬇️ 放在最後面（最晚）" : "➕ 放在這兩個事件之間");
+          const label = i === 0 ? "⬅️ 最早" : (i === tl.length ? "➡️ 最晚" : "➕ 插入");
           html += `<button class="slot-btn" onclick="submitSoloSlot(${i})">${label}</button>`;
         }
         if (i < tl.length) {
@@ -1360,16 +1461,18 @@
         const player = room?.players?.[pid];
         if (!player || !game) return;
         const pool = toArr(game.soloPool);
+        const deck = toArr(game.deck);
+        const activePool = pool.length ? pool : deck;
         const curIdx = Number(player.soloIndex) || 0;
-        const cardId = pool[curIdx];
+        const cardId = activePool[curIdx];
         if (!cardId) return;
 
-        let tl = toArr(player.soloTimeline);
+        let tl = toArr(game.timeline);
         if (!tl.length && game.soloAnchor) tl = [game.soloAnchor];
+        if (!tl.length) tl = toArr(player.soloTimeline);
         tl = sortByTimeline(tl);
 
         const ok = judgePlacement(tl, cardId, insertIdx);
-        const nextTl = sortByTimeline([...tl, cardId]);
         const card = CARD_MAP[cardId];
         const newStreak = ok ? (Number(player.streak) || 0) + 1 : 0;
         const bonus = ok && newStreak >= 2 ? Math.min(10, (newStreak - 1) * 2) : 0;
@@ -1379,18 +1482,48 @@
         const newWrong = (Number(player.wrong) || 0) + (ok ? 0 : 1);
         const nextIdx = curIdx + 1;
         const now = Date.now();
-        const isLast = nextIdx >= pool.length;
+
+        let nextTl = tl.slice();
+        let nextPool = pool.slice();
+        let nextDeck = deck.slice();
+        if (ok) {
+          nextTl = sortByTimeline([...tl, cardId]);
+          if (pool.length) nextPool.splice(curIdx, 1);
+          else nextDeck = nextDeck.filter(x => x !== cardId);
+        } else {
+          // 放錯棄牌並補抽新卡（若牌庫有剩餘則替換到同位置）
+          if (pool.length) {
+            nextPool.splice(curIdx, 1);
+            if (nextDeck.length) nextPool.splice(curIdx, 0, nextDeck.shift());
+          } else {
+            nextDeck = nextDeck.filter(x => x !== cardId);
+          }
+        }
+
+        const remainingCount = pool.length ? nextPool.length : nextDeck.length;
+        const isLast = remainingCount === 0;
         const finishMs = isLast ? Math.max(1, now - (Number(game.startedAt) || Number(player.joinedAt) || now)) : 0;
 
         const fb = $("solo-feedback");
         fb.className = "feedback-box " + (ok ? "ok" : "err");
         fb.innerHTML = ok
           ? `<strong>✅ 答對！+${gained} 分${bonus ? `（含連擊 +${bonus}）` : ""}</strong><br>${esc(card.dateLabel)}：<strong>${esc(card.title)}</strong><br><span class="tiny" style="color:inherit">${esc(card.desc)}</span>`
-          : `<strong>❌ 放錯位置囉！</strong>${esc(correctGapHint(tl, cardId))}<br>${esc(card.dateLabel)}：<strong>${esc(card.title)}</strong><br><span class="tiny" style="color:inherit">${esc(card.desc)}</span>`;
+          : `<strong>❌ 放錯位置囉！已棄牌並補抽新卡。</strong>${esc(correctGapHint(tl, cardId))}<br>${esc(card.dateLabel)}：<strong>${esc(card.title)}</strong><br><span class="tiny" style="color:inherit">${esc(card.desc)}</span>`;
         fb.classList.remove("hidden");
 
         state.soloPendingNext = true;
-        state.soloLastInserted = cardId;
+        state.soloLastInserted = ok ? cardId : null;
+
+        const gameUpdates = {
+          timeline: nextTl,
+          lastMsg: ok
+            ? `✅ 第 ${player.squad} 小隊 ${formatPlayerLabel(player)} 放對「${card.title}」（+${gained}分）`
+            : `❌ 第 ${player.squad} 小隊 ${formatPlayerLabel(player)} 放錯「${card.title}」，已棄牌補抽`,
+          lastOk: ok
+        };
+        if (pool.length) gameUpdates.soloPool = nextPool.length ? nextPool : null;
+        if (deck.length || nextDeck.length) gameUpdates.deck = nextDeck.length ? nextDeck : null;
+        await db.ref(`rooms/${rid}/game`).update(gameUpdates);
 
         await db.ref(`rooms/${rid}/players/${pid}`).update({
           score: newScore, correct: newCorrect, wrong: newWrong, streak: newStreak,
@@ -1486,7 +1619,7 @@
       let html = "";
       for (let i = 0; i <= tl.length; i++) {
         if (myTurn && state.teamSelectedCard) {
-          const label = i === 0 ? "⬆️ 放在最前面" : (i === tl.length ? "⬇️ 放在最後面" : "➕ 插入這裡");
+          const label = i === 0 ? "⬅️ 最早" : (i === tl.length ? "➡️ 最晚" : "➕ 插入");
           html += `<button class="slot-btn" onclick="submitTeamSlot(${i})">${label}</button>`;
         }
         if (i < tl.length) {
@@ -1541,27 +1674,76 @@
 
         const order = toArr(game.turnOrder);
         const curPos = order.indexOf(pid);
+        const isRoundEnd = order.length > 0 && curPos === order.length - 1;
         const nextTurn = order.length ? order[(curPos + 1) % order.length] : pid;
         const newScore = (Number(me.score) || 0) + (ok ? 10 : 0);
-        const finished = myHand.length === 0;
+        const emptiedThisTurn = myHand.length === 0;
+
+        // 記錄本輪是否已出完（先不立刻結束整場遊戲，等整輪輪完）
+        const roundCleared = Array.from(new Set([
+          ...toArr(game.roundCleared),
+          ...(emptiedThisTurn ? [pid] : [])
+        ]));
 
         await db.ref(`rooms/${rid}/players/${pid}`).update({
           hand: myHand.length ? myHand : null,
           score: newScore,
           correct: (Number(me.correct) || 0) + (ok ? 1 : 0),
           wrong: (Number(me.wrong) || 0) + (ok ? 0 : 1),
-          finished,
-          finishMs: finished ? Math.max(1, now - (Number(game.startedAt) || now)) : 0,
+          finished: emptiedThisTurn,
+          finishMs: emptiedThisTurn ? Math.max(1, now - (Number(game.startedAt) || now)) : 0,
           lastSeen: now
         });
+
+        let nextStatus = "playing";
+        let endedAt = 0;
+        let winner = "";
+        let nextRoundCleared = roundCleared;
+        let nextRoundNum = Number(game.roundNum) || 1;
+        let finalTurn = nextTurn;
+
+        if (isRoundEnd) {
+          if (roundCleared.length === 1) {
+            const champId = roundCleared[0];
+            const champ = room?.players?.[champId] || me;
+            nextStatus = "ended";
+            endedAt = now;
+            winner = `恭喜「${champ.name}」於第 ${nextRoundNum} 輪結算奪冠！（${champ.score || 0} 分）`;
+            nextRoundCleared = [];
+          } else if (roundCleared.length >= 2) {
+            // 平手強制加牌：各發 1 張進入額外加賽回合
+            const tieUpdates = {};
+            for (const tid of roundCleared) {
+              const draw = deck.shift();
+              if (!draw) continue;
+              const tPlayer = tid === pid ? { ...me, hand: myHand } : room?.players?.[tid];
+              const tHand = toArr(tPlayer?.hand);
+              tHand.push(draw);
+              tieUpdates[`rooms/${rid}/players/${tid}/hand`] = tHand;
+              tieUpdates[`rooms/${rid}/players/${tid}/finished`] = false;
+            }
+            if (Object.keys(tieUpdates).length) {
+              await db.ref().update(tieUpdates);
+            }
+            nextRoundNum += 1;
+            nextRoundCleared = [];
+            finalTurn = order[0] || pid;
+            msg += `｜⚖️ 本輪有 ${roundCleared.length} 隊同時出完，強制加發 1 張進入第 ${nextRoundNum} 輪加賽！`;
+          } else {
+            nextRoundNum += 1;
+            nextRoundCleared = [];
+          }
+        }
 
         await db.ref(`rooms/${rid}/game`).update({
           timeline: nextTl,
           deck: deck.length ? deck : null,
-          currentTurn: finished ? pid : nextTurn,
-          status: finished ? "ended" : "playing",
-          endedAt: finished ? now : 0,
-          winner: finished ? `恭喜「${me.name}」率先清空手牌奪冠！（${newScore} 分）` : "",
+          currentTurn: finalTurn,
+          roundNum: nextRoundNum,
+          roundCleared: nextRoundCleared.length ? nextRoundCleared : null,
+          status: nextStatus,
+          endedAt,
+          winner,
           lastMsg: msg.slice(0, 150),
           lastOk: ok
         });
@@ -1705,6 +1887,7 @@
               <button type="button" class="btn btn-outline btn-sm" onclick="saveRoomConfig('${rid}')">💾 儲存設定</button>
               <button type="button" class="btn btn-primary btn-sm" onclick="startRoomGame('${rid}')">▶ 開始遊戲</button>
               <button type="button" class="btn btn-amber btn-sm" onclick="endRoomGame('${rid}')">⏹ 強制結算</button>
+              <button type="button" class="btn btn-subtle btn-sm" onclick="resetRoomScores('${rid}')">🔄 歸零重比</button>
               <button type="button" class="btn btn-danger btn-sm" onclick="resetRoom('${rid}')">🗑 清空重置</button>
             </div>
             <div class="divider" style="margin:10px 0"></div>
@@ -1835,14 +2018,13 @@
         const anchor = poolAll[0];
         const soloPool = poolAll.slice(1, 1 + Math.min(cfg.soloCount, poolAll.length - 1));
         const updates = {};
+        const reserveDeck = poolAll.slice(1 + Math.min(cfg.soloCount, poolAll.length - 1));
         updates[`rooms/${rid}/game`] = {
           status: "playing", startedAt: now, endedAt: 0, currentTurn: "",
-          soloAnchor: anchor, soloPool, lastMsg: "個人賽已開始！", lastOk: true, winner: ""
+          timeline: [anchor], deck: reserveDeck.length ? reserveDeck : null,
+          soloAnchor: anchor, soloPool, lastMsg: "個人賽已開始！（共用公開時間線）", lastOk: true, winner: ""
         };
         players.forEach(p => {
-          updates[`rooms/${rid}/players/${p.id}/score`] = 0;
-          updates[`rooms/${rid}/players/${p.id}/correct`] = 0;
-          updates[`rooms/${rid}/players/${p.id}/wrong`] = 0;
           updates[`rooms/${rid}/players/${p.id}/streak`] = 0;
           updates[`rooms/${rid}/players/${p.id}/soloIndex`] = 0;
           updates[`rooms/${rid}/players/${p.id}/soloTimeline`] = [anchor];
@@ -1864,17 +2046,15 @@
         ordered.forEach(p => {
           const hand = deck.splice(0, handSize);
           updates[`rooms/${rid}/players/${p.id}/hand`] = hand;
-          updates[`rooms/${rid}/players/${p.id}/score`] = 0;
-          updates[`rooms/${rid}/players/${p.id}/correct`] = 0;
-          updates[`rooms/${rid}/players/${p.id}/wrong`] = 0;
           updates[`rooms/${rid}/players/${p.id}/finished`] = false;
           updates[`rooms/${rid}/players/${p.id}/finishMs`] = 0;
         });
         updates[`rooms/${rid}/game`] = {
           status: "playing", startedAt: now, endedAt: 0,
+          roundNum: 1, roundCleared: null,
           timeline: [anchor], deck: deck.length ? deck : null,
           turnOrder: ordered.map(p => p.id), currentTurn: ordered[0].id,
-          lastMsg: `小隊賽開始！由「${ordered[0].name}」先手`, lastOk: true, winner: ""
+          lastMsg: `小隊賽開始（保留累計總分）！由「${ordered[0].name}」先手`, lastOk: true, winner: ""
         };
         await db.ref().update(updates);
         showBanner(`${rid} 小隊賽已開始！（主題：${formatThemeLabel(cfg.themeKeys)}）`, "ok");
@@ -1888,6 +2068,23 @@
         status: "ended", endedAt: Date.now(), winner: "老師已結束本局，請查看成績排行榜！"
       });
       showBanner(`${rid} 已結算。`, "ok");
+    };
+
+    window.resetRoomScores = async function(rid) {
+      if (!db) return;
+      if (!confirm(`確定要將 ${rid} 所有玩家的分數、答對/答錯數歸零重比嗎？（保留名單）`)) return;
+      const players = roomsData[rid]?.players || {};
+      const updates = {};
+      Object.keys(players).forEach(pid => {
+        updates[`rooms/${rid}/players/${pid}/score`] = 0;
+        updates[`rooms/${rid}/players/${pid}/correct`] = 0;
+        updates[`rooms/${rid}/players/${pid}/wrong`] = 0;
+        updates[`rooms/${rid}/players/${pid}/streak`] = 0;
+        updates[`rooms/${rid}/players/${pid}/finished`] = false;
+        updates[`rooms/${rid}/players/${pid}/finishMs`] = 0;
+      });
+      if (Object.keys(updates).length) await db.ref().update(updates);
+      showBanner(`${rid} 累計成績已歸零重比。`, "ok");
     };
 
     window.resetRoom = async function(rid) {
