@@ -2,904 +2,575 @@
 <html lang="zh-Hant">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>童軍時間線 Scout-TimeLine（測試連線版）</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
+  <title>童軍時間線 Scout-TimeLine｜正式連線版</title>
+  <!-- Firebase Compat SDK -->
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+  <!-- QR Code CDN (若校內網路擋住會自動降級為純連結複製) -->
+  <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js" defer></script>
   <style>
     :root {
-      --bg: #f6f2e8;
-      --bg-accent: #ece5d4;
-      --surface: #ffffff;
-      --surface-soft: #faf7f0;
       --pine: #1e4d3b;
-      --pine-dark: #143629;
-      --pine-light: #e5efe9;
+      --pine-dark: #15382b;
+      --pine-soft: #e6efe9;
       --amber: #b87a24;
-      --gold: #e6b34b;
-      --gold-soft: #fdf4dc;
-      --ok: #1f7a53;
-      --ok-soft: #e6f5ee;
-      --bad: #b93f3b;
-      --bad-soft: #fcebe9;
-      --ink: #1e293b;
-      --muted: #5b6573;
+      --amber-soft: #fbf2e1;
+      --bg: #f6f2e8;
+      --card: #ffffff;
+      --ink: #222624;
+      --muted: #5f6963;
       --border: #ddd5c3;
-      --shadow: 0 6px 20px rgba(30, 50, 40, 0.08);
+      --ok: #256f46;
+      --ok-bg: #e5f5ec;
+      --err: #a8332a;
+      --err-bg: #fbeceb;
       --radius: 14px;
+      --shadow: 0 4px 16px rgba(24, 42, 33, 0.08);
     }
-
     * { box-sizing: border-box; }
     body {
       margin: 0;
-      font-family: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, -apple-system, sans-serif;
-      background:
-        radial-gradient(circle at 12% 10%, rgba(230, 179, 75, 0.14), transparent 35%),
-        radial-gradient(circle at 88% 85%, rgba(30, 77, 59, 0.10), transparent 40%),
-        var(--bg);
+      font-family: -apple-system, BlinkMacSystemFont, "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif;
+      background: var(--bg);
       color: var(--ink);
-      min-height: 100vh;
       line-height: 1.5;
     }
-
-    button, input, select { font-family: inherit; }
-
-    .container {
-      max-width: 1120px;
-      margin: 0 auto;
-      padding: 16px;
-    }
-
-    .topbar {
+    header {
       background: var(--pine);
       color: #fff;
       padding: 12px 18px;
       display: flex;
-      flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
-      gap: 10px;
-      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.12);
+      gap: 12px;
       position: sticky;
       top: 0;
       z-index: 50;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.12);
     }
-
-    .brand {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      font-weight: 800;
-      font-size: 1.1rem;
-      letter-spacing: 0.02em;
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 1.05rem; letter-spacing: 0.3px; }
+    .brand span.sub { font-weight: 400; font-size: 0.8rem; opacity: 0.85; display: block; }
+    .hdr-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+    main { max-width: 1120px; margin: 0 auto; padding: 18px 16px 64px; }
+    .hidden { display: none !important; }
+    .banner {
+      background: var(--amber-soft);
+      border: 1px solid #e5c68b;
+      color: #6b450d;
+      padding: 12px 14px;
+      border-radius: 10px;
+      margin-bottom: 14px;
+      font-size: 0.92rem;
     }
-    .brand-badge {
-      background: rgba(230, 179, 75, 0.22);
-      color: #fde4a1;
-      border: 1px solid rgba(230, 179, 75, 0.5);
-      font-size: 0.72rem;
-      padding: 2px 8px;
-      border-radius: 999px;
-      font-weight: 700;
-    }
-
-    .status-strip {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      flex-wrap: wrap;
-      font-size: 0.84rem;
-    }
-    .dot {
-      display: inline-block;
-      width: 9px;
-      height: 9px;
-      border-radius: 50%;
-      background: #94a3b8;
-      margin-right: 5px;
-      vertical-align: middle;
-    }
-    .dot.ok { background: #34d399; box-shadow: 0 0 0 3px rgba(52, 211, 153, 0.25); }
-    .dot.warn { background: #fbbf24; }
-    .dot.bad { background: #f87171; }
-
-    .pill {
-      display: inline-flex;
-      align-items: center;
-      gap: 5px;
-      padding: 4px 10px;
-      border-radius: 999px;
-      font-size: 0.78rem;
-      font-weight: 700;
-      background: rgba(255, 255, 255, 0.14);
-      color: #fff;
-    }
-    .pill-light {
-      background: var(--bg-accent);
-      color: var(--ink);
-    }
-    .pill-pine { background: var(--pine-light); color: var(--pine-dark); }
-    .pill-gold { background: var(--gold-soft); color: #8c5a0d; }
-    .pill-ok { background: var(--ok-soft); color: var(--ok); }
-    .pill-bad { background: var(--bad-soft); color: var(--bad); }
-
+    .banner.err { background: var(--err-bg); border-color: #eab7b3; color: var(--err); }
+    .banner.ok { background: var(--ok-bg); border-color: #a9dec0; color: var(--ok); }
+    h1, h2, h3 { margin: 0 0 10px; color: var(--pine-dark); }
+    .muted { color: var(--muted); font-size: 0.9rem; }
     .card {
-      background: var(--surface);
+      background: var(--card);
       border: 1px solid var(--border);
       border-radius: var(--radius);
-      padding: 20px;
+      padding: 18px;
       box-shadow: var(--shadow);
       margin-bottom: 16px;
     }
-    .card-soft {
-      background: var(--surface-soft);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 14px;
-    }
-
-    h1, h2, h3 { margin: 0 0 10px; line-height: 1.3; }
-    h1 { font-size: 1.65rem; color: var(--pine-dark); }
-    h2 { font-size: 1.25rem; color: var(--pine-dark); }
-    h3 { font-size: 1.02rem; color: var(--ink); }
-    .muted { color: var(--muted); font-size: 0.9rem; }
-
     .btn {
+      appearance: none;
+      border: none;
+      border-radius: 10px;
+      padding: 10px 16px;
+      font-size: 0.95rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: transform 0.08s ease, opacity 0.15s ease, background 0.15s ease;
       display: inline-flex;
       align-items: center;
       justify-content: center;
       gap: 6px;
-      border: none;
-      border-radius: 10px;
-      padding: 10px 16px;
-      font-weight: 700;
-      font-size: 0.94rem;
-      cursor: pointer;
-      transition: transform 0.08s ease, background 0.15s ease, opacity 0.15s ease;
     }
-    .btn:active { transform: translateY(1px); }
+    .btn:active { transform: scale(0.97); }
     .btn:disabled { opacity: 0.45; cursor: not-allowed; }
     .btn-primary { background: var(--pine); color: #fff; }
     .btn-primary:hover:not(:disabled) { background: var(--pine-dark); }
     .btn-amber { background: var(--amber); color: #fff; }
-    .btn-amber:hover:not(:disabled) { background: #9c651c; }
-    .btn-outline {
+    .btn-amber:hover:not(:disabled) { background: #9c661c; }
+    .btn-ghost { background: rgba(255,255,255,0.16); color: #fff; border: 1px solid rgba(255,255,255,0.35); }
+    .btn-outline { background: #fff; color: var(--pine); border: 1.5px solid var(--pine); }
+    .btn-danger { background: var(--err); color: #fff; }
+    .btn-sm { padding: 6px 11px; font-size: 0.85rem; border-radius: 8px; }
+
+    .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+    .grid-4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+    @media (max-width: 820px) {
+      .grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    @media (max-width: 560px) {
+      .grid-2, .grid-4 { grid-template-columns: 1fr; }
+    }
+
+    .table-tile {
       background: #fff;
-      color: var(--pine-dark);
-      border: 1.5px solid var(--border);
+      border: 2px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+      cursor: pointer;
+      transition: border-color 0.15s, transform 0.12s;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      box-shadow: var(--shadow);
     }
-    .btn-outline:hover:not(:disabled) { border-color: var(--pine); background: var(--pine-light); }
-    .btn-danger { background: var(--bad-soft); color: var(--bad); border: 1px solid #f2b7b5; }
-    .btn-danger:hover:not(:disabled) { background: #f8d4d2; }
-    .btn-sm { padding: 6px 11px; font-size: 0.82rem; border-radius: 8px; }
-    .btn-lg { padding: 13px 22px; font-size: 1.04rem; }
-    .btn-block { width: 100%; }
-
-    .grid-2 {
-      display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 16px;
-    }
-    @media (max-width: 760px) {
-      .grid-2 { grid-template-columns: 1fr; }
-    }
-
-    .join-focus {
-      order: -1;
-      border: 2.5px solid var(--amber);
-      box-shadow: 0 0 0 4px rgba(230, 179, 75, 0.25), var(--shadow);
-    }
-
-    label {
-      display: block;
-      font-size: 0.86rem;
+    .table-tile:hover { border-color: var(--pine); transform: translateY(-2px); }
+    .pill {
+      display: inline-block;
+      padding: 2px 9px;
+      border-radius: 999px;
+      font-size: 0.78rem;
       font-weight: 700;
-      color: var(--pine-dark);
-      margin-bottom: 5px;
+      background: var(--pine-soft);
+      color: var(--pine);
     }
-    input[type="text"], input[type="number"], select {
+    .pill.amber { background: var(--amber-soft); color: #8c5a12; }
+    .pill.ok { background: var(--ok-bg); color: var(--ok); }
+    .pill.err { background: var(--err-bg); color: var(--err); }
+
+    label { display: block; font-weight: 700; margin-bottom: 5px; font-size: 0.92rem; }
+    input[type="text"], input[type="number"], input[type="password"], select {
       width: 100%;
       padding: 10px 12px;
-      border: 1.5px solid var(--border);
       border-radius: 10px;
+      border: 1.5px solid var(--border);
       font-size: 1rem;
       background: #fff;
       color: var(--ink);
     }
-    input:focus, select:focus {
-      outline: none;
-      border-color: var(--pine);
-      box-shadow: 0 0 0 3px rgba(30, 77, 59, 0.14);
-    }
-    .code-input {
-      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-      font-size: 1.3rem !important;
-      letter-spacing: 0.2em;
-      text-transform: uppercase;
-      text-align: center;
-      font-weight: 800;
-    }
+    input:focus, select:focus { outline: none; border-color: var(--pine); }
+    .form-row { margin-bottom: 14px; }
 
-    .room-code-big {
-      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-      font-size: 2.3rem;
-      font-weight: 900;
-      letter-spacing: 0.18em;
-      color: var(--pine-dark);
-      background: var(--gold-soft);
-      border: 2px dashed var(--amber);
-      padding: 8px 18px;
-      border-radius: 12px;
-      display: inline-block;
-    }
-
-    /* QR Code UI */
-    .lobby-layout {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 20px;
-      align-items: flex-start;
-    }
-    .lobby-teams-col {
-      flex: 1;
-      min-width: 260px;
-    }
-    .qr-panel {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 8px;
-      padding: 14px;
-      width: 224px;
-      max-width: 100%;
-      background: var(--surface-soft);
-      border: 1.5px solid var(--border);
-      border-radius: 14px;
-      flex-shrink: 0;
-      text-align: center;
-    }
-    @media (max-width: 640px) {
-      .qr-panel { width: 100%; }
-    }
-    .qr-box {
-      width: 184px;
-      height: 184px;
-      background: #fff;
-      padding: 6px;
+    .squad-picker { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+    @media (max-width: 480px) { .squad-picker { grid-template-columns: repeat(2, 1fr); } }
+    .squad-btn {
+      padding: 12px 8px;
       border-radius: 10px;
-      border: 1px solid var(--border);
-      cursor: zoom-in;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      box-shadow: 0 3px 10px rgba(0, 0, 0, 0.06);
-      transition: transform 0.12s ease;
-    }
-    .qr-box:hover { transform: scale(1.03); }
-    .qr-box svg, .qr-modal-svg svg {
-      width: 100%;
-      height: 100%;
-      display: block;
-    }
-    .qr-url-text {
-      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-      font-size: 0.72rem;
-      color: var(--muted);
-      word-break: break-all;
-      line-height: 1.35;
-    }
-    .qr-modal {
-      position: fixed;
-      inset: 0;
-      background: rgba(15, 23, 20, 0.80);
-      z-index: 200;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      padding: 20px;
-    }
-    .qr-modal-card {
-      background: #fff;
-      border-radius: 20px;
-      padding: 24px;
-      max-width: 480px;
-      width: 100%;
-      text-align: center;
-      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.38);
-    }
-    .qr-modal-svg {
-      width: min(72vw, 360px);
-      height: min(72vw, 360px);
-      margin: 12px auto;
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 8px;
-      background: #fff;
-    }
-
-    .color-row {
-      display: flex;
-      gap: 8px;
-      flex-wrap: wrap;
-      margin-top: 4px;
-    }
-    .color-swatch {
-      width: 30px;
-      height: 30px;
-      border-radius: 50%;
-      border: 2px solid transparent;
-      cursor: pointer;
-    }
-    .color-swatch.selected {
-      border-color: var(--ink);
-      box-shadow: 0 0 0 3px #fff inset;
-      transform: scale(1.08);
-    }
-
-    .alert {
-      border-radius: 10px;
-      padding: 11px 14px;
-      font-size: 0.9rem;
-      margin-bottom: 14px;
-      border: 1px solid transparent;
-    }
-    .alert-bad { background: var(--bad-soft); color: #7f2320; border-color: #f2b7b5; }
-    .alert-ok { background: var(--ok-soft); color: #16593d; border-color: #a6dfc5; }
-    .alert-warn { background: var(--gold-soft); color: #7a4c08; border-color: #f0d08a; }
-
-    .team-list {
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
-      gap: 10px;
-    }
-    .team-chip {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-      padding: 10px 12px;
-      border: 1.5px solid var(--border);
-      border-radius: 12px;
-      background: #fff;
-    }
-    .team-chip.active {
-      border-color: var(--amber);
-      background: var(--gold-soft);
-      box-shadow: 0 0 0 3px rgba(230, 179, 75, 0.25);
-    }
-    .team-dot {
-      width: 14px;
-      height: 14px;
-      border-radius: 50%;
-      flex-shrink: 0;
-    }
-
-    /* Timeline Rail */
-    .timeline-wrap {
-      overflow-x: auto;
-      padding: 14px 4px 18px;
-      -webkit-overflow-scrolling: touch;
-    }
-    .timeline-rail {
-      display: inline-flex;
-      align-items: stretch;
-      gap: 8px;
-      min-width: 100%;
-      padding: 4px;
-    }
-    .tl-card {
-      width: 162px;
-      flex-shrink: 0;
-      background: #fff;
-      border: 2px solid var(--pine);
-      border-radius: 14px;
-      padding: 12px 10px;
-      display: flex;
-      flex-direction: column;
-      justify-content: space-between;
-      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.06);
-      position: relative;
-    }
-    .tl-card.newest {
-      border-color: var(--amber);
-      background: #fffbf0;
-      box-shadow: 0 0 0 4px rgba(230, 179, 75, 0.28);
-    }
-    .tl-year {
-      font-size: 1.55rem;
-      font-weight: 900;
-      color: var(--pine-dark);
-      line-height: 1.1;
-    }
-    .tl-date {
-      font-size: 0.74rem;
-      color: var(--amber);
-      font-weight: 700;
-      margin-bottom: 6px;
-    }
-    .tl-title {
-      font-size: 0.92rem;
-      font-weight: 700;
-      color: var(--ink);
-      margin-bottom: 6px;
-    }
-    .tl-meta {
-      font-size: 0.72rem;
-      color: var(--muted);
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 4px;
-    }
-
-    .gap-btn {
-      width: 44px;
-      min-width: 44px;
-      flex-shrink: 0;
-      border: 2px dashed var(--amber);
-      background: rgba(230, 179, 75, 0.12);
-      color: #8c5a0d;
-      border-radius: 12px;
-      cursor: pointer;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      font-size: 0.74rem;
-      font-weight: 800;
-      padding: 6px 2px;
-      transition: all 0.15s ease;
-    }
-    .gap-btn:hover {
-      background: rgba(230, 179, 75, 0.28);
-      transform: scale(1.03);
-    }
-    .gap-btn.selected {
-      background: var(--pine);
-      border-style: solid;
-      border-color: var(--pine-dark);
-      color: #fff;
-      width: 58px;
-      min-width: 58px;
-      box-shadow: 0 4px 12px rgba(30, 77, 59, 0.3);
-    }
-
-    /* Hand Cards */
-    .hand-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
-      gap: 12px;
-    }
-    .hand-card {
-      background: #fff;
       border: 2px solid var(--border);
-      border-radius: 14px;
-      padding: 14px 12px;
+      background: #faf8f2;
+      font-weight: 800;
       cursor: pointer;
-      text-align: left;
-      transition: all 0.14s ease;
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
-      position: relative;
-    }
-    .hand-card:hover:not(:disabled) {
-      border-color: var(--pine);
-      transform: translateY(-2px);
-    }
-    .hand-card.selected {
-      border-color: var(--amber);
-      background: var(--gold-soft);
-      box-shadow: 0 0 0 3px rgba(230, 179, 75, 0.3);
-      transform: translateY(-3px);
-    }
-    .hand-card:disabled { cursor: default; opacity: 0.85; }
-    .hc-icon { font-size: 1.55rem; }
-    .hc-title { font-size: 0.98rem; font-weight: 800; color: var(--ink); }
-    .hc-hint { font-size: 0.78rem; color: var(--muted); }
-    .hc-mystery {
-      margin-top: auto;
-      font-size: 0.75rem;
-      font-weight: 700;
-      color: var(--amber);
-      background: rgba(230, 179, 75, 0.16);
-      padding: 3px 8px;
-      border-radius: 6px;
-      display: inline-block;
-      align-self: flex-start;
-    }
-
-    .turn-banner {
-      border-radius: 14px;
-      padding: 14px 18px;
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      margin-bottom: 16px;
-      font-weight: 700;
-    }
-    .turn-banner.mine {
-      background: linear-gradient(135deg, #1e4d3b, #2c6e54);
-      color: #fff;
-      box-shadow: 0 6px 18px rgba(30, 77, 59, 0.25);
-    }
-    .turn-banner.wait {
-      background: var(--bg-accent);
       color: var(--ink);
     }
-    .turn-banner.tiebreaker {
-      background: linear-gradient(135deg, #9c4a12, #c97a16);
-      color: #fff;
-    }
-    .timer-box {
-      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-      font-size: 1.25rem;
-      font-weight: 900;
-      padding: 4px 12px;
-      border-radius: 10px;
-      background: rgba(0, 0, 0, 0.16);
-    }
-    .timer-box.urgent { background: var(--bad); color: #fff; }
+    .squad-btn.active { background: var(--pine); border-color: var(--pine); color: #fff; }
+    .squad-tag-1 { background: #1e4d3b; color: #fff; }
+    .squad-tag-2 { background: #b87a24; color: #fff; }
+    .squad-tag-3 { background: #2c5f8a; color: #fff; }
+    .squad-tag-4 { background: #7f3955; color: #fff; }
 
-    .reveal-box {
+    /* Gameplay */
+    .hud {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 12px;
+    }
+    .stat-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+    .stat-chip {
+      background: var(--card);
+      border: 1px solid var(--border);
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 0.88rem;
+      font-weight: 700;
+    }
+    .current-card {
+      background: linear-gradient(135deg, #fffdf7 0%, #f5edda 100%);
+      border: 2px solid var(--amber);
       border-radius: 16px;
-      padding: 20px;
+      padding: 18px;
       text-align: center;
-      margin-bottom: 16px;
-      border: 2px solid var(--border);
+      margin-bottom: 14px;
+      box-shadow: var(--shadow);
     }
-    .reveal-box.ok { background: var(--ok-soft); border-color: var(--ok); }
-    .reveal-box.bad { background: var(--bad-soft); border-color: var(--bad); }
-    .reveal-year { font-size: 2.3rem; font-weight: 900; color: var(--pine-dark); margin: 4px 0; }
+    .current-card .c-tag { font-size: 0.8rem; color: #8c5a12; font-weight: 700; margin-bottom: 4px; }
+    .current-card .c-title { font-size: 1.35rem; font-weight: 900; color: var(--pine-dark); margin: 4px 0 8px; }
+    .current-card .c-hint { font-size: 0.96rem; color: #434945; max-width: 620px; margin: 0 auto; }
 
-    .submit-bar {
-      position: sticky;
-      bottom: 12px;
-      background: var(--pine-dark);
-      color: #fff;
-      border-radius: 14px;
-      padding: 12px 16px;
+    .timeline-wrap {
       display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.28);
-      z-index: 40;
-      margin-top: 14px;
-    }
-
-    .log-box {
-      background: #17211d;
-      color: #d6e6dd;
-      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-      font-size: 0.78rem;
-      padding: 10px 12px;
-      border-radius: 10px;
-      max-height: 220px;
-      overflow-y: auto;
-      line-height: 1.45;
-    }
-    .log-err { color: #fca5a5; }
-    .log-ok { color: #6ee7b7; }
-    .log-warn { color: #fde68a; }
-
-    .row-actions {
-      display: flex;
-      flex-wrap: wrap;
+      flex-direction: column;
       gap: 8px;
+      align-items: stretch;
+    }
+    .slot-btn {
+      width: 100%;
+      padding: 9px 12px;
+      border: 2px dashed var(--pine);
+      border-radius: 10px;
+      background: var(--pine-soft);
+      color: var(--pine-dark);
+      font-weight: 800;
+      font-size: 0.9rem;
+      cursor: pointer;
+      transition: background 0.12s, transform 0.08s;
+    }
+    .slot-btn:hover:not(:disabled) { background: #cfe3d6; transform: scale(1.01); }
+    .slot-btn:disabled { opacity: 0.4; border-style: solid; cursor: not-allowed; }
+    .tl-card {
+      background: #fff;
+      border: 1.5px solid var(--border);
+      border-left: 6px solid var(--pine);
+      border-radius: 10px;
+      padding: 10px 14px;
+      display: flex;
+      gap: 12px;
       align-items: center;
     }
-    .hidden { display: none !important; }
-    .mt-2 { margin-top: 8px; }
-    .mt-3 { margin-top: 14px; }
-    .mb-2 { margin-bottom: 8px; }
-    .text-center { text-align: center; }
+    .tl-card.just-added { border-color: var(--ok); border-left-color: var(--ok); background: var(--ok-bg); }
+    .tl-year {
+      min-width: 72px;
+      font-size: 1.15rem;
+      font-weight: 900;
+      color: var(--amber);
+      text-align: center;
+      background: var(--amber-soft);
+      padding: 6px 8px;
+      border-radius: 8px;
+    }
+    .tl-body .t-title { font-weight: 800; font-size: 1rem; color: var(--pine-dark); }
+    .tl-body .t-desc { font-size: 0.85rem; color: var(--muted); }
 
-    .podium-table {
-      width: 100%;
-      border-collapse: collapse;
-      margin-top: 8px;
-    }
-    .podium-table th, .podium-table td {
-      padding: 10px 8px;
-      border-bottom: 1px solid var(--border);
+    .hand-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; }
+    .hand-card {
+      background: #fffdf7;
+      border: 2px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+      cursor: pointer;
       text-align: left;
-      font-size: 0.92rem;
+      transition: border-color 0.12s, transform 0.08s;
     }
-    .podium-table th { color: var(--pine-dark); font-size: 0.84rem; }
+    .hand-card:hover { border-color: var(--amber); }
+    .hand-card.selected { border-color: var(--pine); background: var(--pine-soft); transform: translateY(-2px); box-shadow: var(--shadow); }
+    .hand-card .hc-title { font-weight: 800; font-size: 0.98rem; margin-bottom: 4px; color: var(--pine-dark); }
+    .hand-card .hc-hint { font-size: 0.82rem; color: var(--muted); }
+
+    .feedback-box {
+      border-radius: 12px;
+      padding: 14px 16px;
+      margin-bottom: 14px;
+      border: 2px solid;
+    }
+    .feedback-box.ok { background: var(--ok-bg); border-color: var(--ok); color: #16492d; }
+    .feedback-box.err { background: var(--err-bg); border-color: var(--err); color: #71201a; }
+
+    /* Tables */
+    .tbl-scroll { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+    th, td { padding: 8px 10px; border-bottom: 1px solid var(--border); text-align: left; white-space: nowrap; }
+    th { background: var(--pine-soft); color: var(--pine-dark); font-weight: 800; }
+    tr:nth-child(even) td { background: #faf8f2; }
+
+    .bar-row { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+    .bar-label { min-width: 82px; font-weight: 800; font-size: 0.9rem; }
+    .bar-track { flex: 1; height: 22px; background: #e8e1d1; border-radius: 999px; overflow: hidden; }
+    .bar-fill { height: 100%; border-radius: 999px; transition: width 0.3s ease; }
+    .bar-val { min-width: 110px; text-align: right; font-size: 0.86rem; font-weight: 700; color: var(--muted); }
+
+    .tabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 12px; }
+    .tab-btn {
+      padding: 8px 14px;
+      border-radius: 999px;
+      border: 1.5px solid var(--border);
+      background: #fff;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .tab-btn.active { background: var(--pine); border-color: var(--pine); color: #fff; }
+
+    .qr-box { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 10px; background: #fff; border: 1px solid var(--border); border-radius: 10px; }
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(0,0,0,0.48);
+      display: flex; align-items: center; justify-content: center;
+      padding: 16px; z-index: 100;
+    }
+    .modal {
+      background: #fff; border-radius: 16px; max-width: 440px; width: 100%;
+      padding: 20px; box-shadow: 0 12px 32px rgba(0,0,0,0.22);
+    }
+    .divider { height: 1px; background: var(--border); margin: 14px 0; }
+    .tiny { font-size: 0.78rem; color: var(--muted); }
   </style>
 </head>
 <body>
-  <header class="topbar">
+  <header>
     <div class="brand">
-      <span>⚜️ 童軍時間線 Scout-TimeLine</span>
-      <span class="brand-badge">測試連線版</span>
+      <div style="font-size:1.5rem">⚜️</div>
+      <div>
+        童軍時間線 Scout-TimeLine
+        <span class="sub">固定四桌連線版｜個人＋小隊雙重結算</span>
+      </div>
     </div>
-    <div class="status-strip">
-      <span class="pill" id="connPill"><span class="dot warn" id="connDot"></span><span id="connText">連線中…</span></span>
-      <span class="pill hidden" id="uidPill">UID: —</span>
-      <button class="btn btn-sm btn-outline hidden" id="btnSwitchHome">切換身分</button>
+    <div class="hdr-actions">
+      <button class="btn btn-ghost btn-sm" id="btn-home">🏠 首頁</button>
+      <button class="btn btn-ghost btn-sm" id="btn-teacher">🧑‍🏫 教師控台</button>
     </div>
   </header>
 
-  <main class="container">
-    <div id="fileProtoWarn" class="alert alert-bad hidden">
-      <strong>⚠️ 偵測到使用 <code>file://</code> 直接開啟本頁：</strong>
-      瀏覽器會封鎖 ES 模組載入，Firebase 匿名登入也會拒絕 <code>file://</code> 來源。請改由 <strong>GitHub Pages</strong>、VS Code <strong>Live Server</strong>，或在終端機執行 <code>npx serve</code> 後以 <code>http://</code> / <code>https://</code> 開啟測試。
-    </div>
+  <main>
+    <div id="global-banner" class="banner hidden"></div>
 
-    <div id="globalAlert" class="hidden"></div>
-
-    <!-- LANDING -->
-    <section id="viewLanding">
+    <!-- HOME -->
+    <section id="view-home">
       <div class="card">
-        <h1>Firebase 連線與安全性規則實測</h1>
-        <p class="muted">
-          專案：<code>scout-timeline</code>（<code>asia-southeast1</code>）｜內建 13 張驗證範例卡牌（含 <strong>1925 年同年份雙卡</strong>，可直接實測「同年份雙向判定」）。
-          開局後自動鎖房、防重複送出、解答隔離在 <code>deckState</code>，完全對齊你已發佈的 RTDB 安全性規則。
+        <h2>選擇桌次加入挑戰</h2>
+        <p class="muted" style="margin:0 0 14px">
+          系統固定開放 <strong>T1～T4 四桌</strong>（對應四大童軍發展史主題）。點擊桌次即可加入；個人賽會同時記錄「個人座號成績」與「所屬第 1～4 小隊總分」。
+        </p>
+        <div id="home-tables" class="grid-4"></div>
+      </div>
+      <div class="card" style="background:#fbf8f0">
+        <h3>玩法簡介</h3>
+        <div class="grid-2">
+          <div>
+            <strong>🎯 個人賽</strong>
+            <p class="muted" style="margin:4px 0 0">每人填「座號＋姓名＋所屬小隊」，在相同題序中將歷史事件插入正確年份區間。答對 +10 分（連擊再加分，上限 +10）；答錯不倒扣並會自動標示正確位置。</p>
+          </div>
+          <div>
+            <strong>🤝 小隊賽（回合制）</strong>
+            <p class="muted" style="margin:4px 0 0">各小隊派代表進入同桌，輪流從手牌選出事件放到共用時間軸。放對留在軸上 +10 分，放錯棄牌並補抽 1 張，最先出完手牌的小隊獲勝。</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- JOIN -->
+    <section id="view-join" class="hidden">
+      <div class="card" style="max-width:600px;margin:0 auto">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px">
+          <h2 id="join-title" style="margin:0">加入桌次</h2>
+          <span id="join-mode-pill" class="pill amber">個人賽</span>
+        </div>
+        <p id="join-theme-desc" class="muted" style="margin-top:0"></p>
+
+        <div class="form-row">
+          <label>選擇所屬小隊（第 1～4 小隊）*</label>
+          <div class="squad-picker" id="join-squad-picker">
+            <button type="button" class="squad-btn" data-sq="1">第 1 小隊</button>
+            <button type="button" class="squad-btn" data-sq="2">第 2 小隊</button>
+            <button type="button" class="squad-btn" data-sq="3">第 3 小隊</button>
+            <button type="button" class="squad-btn" data-sq="4">第 4 小隊</button>
+          </div>
+        </div>
+
+        <div id="join-solo-fields">
+          <div class="grid-2">
+            <div class="form-row">
+              <label for="join-seat">座號（1～60）*</label>
+              <input type="number" id="join-seat" min="1" max="60" placeholder="例如：12" />
+            </div>
+            <div class="form-row">
+              <label for="join-name">姓名或暱稱 *</label>
+              <input type="text" id="join-name" maxlength="16" placeholder="例如：王小明" />
+            </div>
+          </div>
+        </div>
+
+        <div id="join-team-fields" class="hidden">
+          <div class="form-row">
+            <label for="join-team-name">小隊顯示名稱（選填）</label>
+            <input type="text" id="join-team-name" maxlength="16" placeholder="留空預設為「第 X 小隊」" />
+          </div>
+        </div>
+
+        <div id="join-error" class="banner err hidden"></div>
+
+        <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:12px">
+          <button class="btn btn-primary" id="btn-do-join">進入遊戲</button>
+          <button class="btn btn-outline" id="btn-cancel-join">返回選桌</button>
+        </div>
+        <p class="tiny" style="margin-top:12px">
+          💡 若不小心關閉或重整網頁，只要選回相同的「小隊＋座號」就能無縫接續原本進度。
         </p>
       </div>
+    </section>
 
-      <div class="grid-2">
-        <div class="card">
-          <h2>🎓 我是老師（控場端 / 投影螢幕）</h2>
-          <p class="muted">建立 6 碼房間與專屬 QR Code、審核並揭曉答案、控制暫停／跳過與加牌決勝輪。</p>
-          <button class="btn btn-primary btn-lg btn-block" id="btnCreateRoom" disabled>建立新測試房間</button>
-          <div id="resumeHostBox" class="card-soft mt-3 hidden">
-            <div class="muted mb-2">偵測到你本機上次建立的房間：</div>
-            <div class="row-actions">
-              <strong id="resumeHostCode" style="font-size:1.1rem; letter-spacing:0.12em;"></strong>
-              <button class="btn btn-amber btn-sm" id="btnResumeHost">繼續管理</button>
-              <button class="btn btn-outline btn-sm" id="btnForgetHost">清除紀錄</button>
-            </div>
-          </div>
+    <!-- SOLO PLAY -->
+    <section id="view-solo" class="hidden">
+      <div class="hud">
+        <div>
+          <strong id="solo-room-label" style="font-size:1.05rem;color:var(--pine-dark)"></strong>
+          <div class="tiny" id="solo-player-label"></div>
         </div>
-
-        <div class="card" id="studentJoinCard">
-          <h2>📱 我是小隊（學生手機／平板）</h2>
-          <div id="qrAutoFillHint" class="alert alert-ok hidden" style="padding:8px 12px; font-size:0.86rem;"></div>
-          <div class="mb-2">
-            <label for="joinCodeInput">6 碼房號</label>
-            <input type="text" id="joinCodeInput" class="code-input" maxlength="6" placeholder="例如 ABC234" autocomplete="off" />
-          </div>
-          <div class="mb-2">
-            <label for="joinNameInput">小隊名稱（1–20 字）</label>
-            <input type="text" id="joinNameInput" maxlength="20" placeholder="例如 麻鷸小隊" autocomplete="off" />
-          </div>
-          <div class="mb-2">
-            <label>隊徽顏色</label>
-            <div class="color-row" id="colorPicker"></div>
-          </div>
-          <button class="btn btn-amber btn-lg btn-block mt-3" id="btnJoinRoom" disabled>加入房間</button>
-          <div id="resumeTeamBox" class="card-soft mt-3 hidden">
-            <div class="muted mb-2">偵測到上次加入的小隊（重新整理後可重連）：</div>
-            <div class="row-actions">
-              <strong id="resumeTeamLabel"></strong>
-              <button class="btn btn-primary btn-sm" id="btnResumeTeam">回到小隊</button>
-            </div>
-          </div>
+        <div class="stat-chips">
+          <span class="stat-chip" id="solo-progress">進度 0/0</span>
+          <span class="stat-chip" id="solo-score">分數 0</span>
+          <span class="stat-chip" id="solo-streak">連擊 0</span>
+          <button class="btn btn-outline btn-sm" id="btn-solo-board">📊 即時排行</button>
         </div>
       </div>
 
-      <div class="card card-soft">
-        <strong>快速實測建議：</strong>
-        <span class="muted">
-          電腦開一個分頁當「老師」，再用手機／平板掃描大廳的 QR Code 當「小隊」（若在同一台電腦測多隊，請改用無痕視窗＋其他瀏覽器設定檔或不同瀏覽器，避免共用同一個匿名登入 UID）。
-          小提醒：若你之後要放上 GitHub Pages，記得先到 Firebase Console → <strong>安全性 → Authentication → 設定 → 授權網域</strong> 加入你的 <code>github.io</code> 網域（例如 <code>帳號名.github.io</code>）。
-        </span>
+      <div id="solo-lobby-box" class="card hidden" style="text-align:center">
+        <h3>⏳ 等待老師啟動本桌</h3>
+        <p class="muted">目前已有 <strong id="solo-lobby-count">0</strong> 位同學加入；老師按下「開始遊戲」後畫面會自動進入作答。</p>
+      </div>
+
+      <div id="solo-play-area" class="hidden">
+        <div id="solo-feedback" class="feedback-box hidden"></div>
+        <div id="solo-current-box" class="current-card">
+          <div class="c-tag" id="solo-card-tag"></div>
+          <div class="c-title" id="solo-card-title"></div>
+          <div class="c-hint" id="solo-card-hint"></div>
+          <p class="tiny" style="margin:10px 0 0">⬇️ 請點選下方虛線「放在這裡」，決定它發生的先後位置（越上方越早、越下方越晚）</p>
+        </div>
+        <div id="solo-next-wrap" class="hidden" style="text-align:center;margin-bottom:14px">
+          <button class="btn btn-amber" id="btn-solo-next">➡️ 繼續下一張</button>
+        </div>
+        <div class="card">
+          <h3 style="margin-bottom:10px">我的時間軸（由早 → 晚）</h3>
+          <div id="solo-timeline" class="timeline-wrap"></div>
+        </div>
+      </div>
+
+      <div id="solo-done-area" class="hidden">
+        <div class="card" style="text-align:center;background:#fbf8f0">
+          <h2>🎉 完成挑戰！</h2>
+          <p id="solo-done-summary" style="font-size:1.05rem;font-weight:700"></p>
+        </div>
+        <div id="solo-done-boards"></div>
+      </div>
+
+      <div id="solo-inline-board" class="hidden"></div>
+    </section>
+
+    <!-- TEAM PLAY -->
+    <section id="view-team" class="hidden">
+      <div class="hud">
+        <div>
+          <strong id="team-room-label" style="font-size:1.05rem;color:var(--pine-dark)"></strong>
+          <div class="tiny" id="team-player-label"></div>
+        </div>
+        <div class="stat-chips" id="team-turn-chips"></div>
+      </div>
+
+      <div id="team-lobby-box" class="card" style="text-align:center">
+        <h3>⏳ 等待各小隊就位與老師開始</h3>
+        <div id="team-lobby-list" style="margin:10px 0"></div>
+        <p class="tiny">建議至少 2 支小隊加入後，由老師在控台點擊「開始遊戲」。</p>
+      </div>
+
+      <div id="team-play-area" class="hidden">
+        <div id="team-last-banner" class="banner hidden"></div>
+        <div class="card" id="team-turn-card">
+          <h3 id="team-turn-status"></h3>
+          <div id="team-hand" class="hand-grid"></div>
+          <p class="tiny" style="margin:8px 0 0">輪到你們時：先點一張手牌選取，再點下方時間軸的虛線位置放置。</p>
+        </div>
+        <div class="card">
+          <h3>共用時間軸（由早 → 晚）</h3>
+          <div id="team-timeline" class="timeline-wrap"></div>
+        </div>
+      </div>
+
+      <div id="team-done-area" class="hidden">
+        <div class="card" style="text-align:center;background:#fbf8f0">
+          <h2>🏆 小隊賽結束</h2>
+          <p id="team-winner-text" style="font-size:1.15rem;font-weight:900;color:var(--pine)"></p>
+        </div>
+        <div class="card">
+          <h3>小隊成績排行</h3>
+          <div class="tbl-scroll" id="team-final-table"></div>
+        </div>
       </div>
     </section>
 
-    <!-- HOST VIEW -->
-    <section id="viewHost" class="hidden">
+    <!-- TEACHER DASHBOARD -->
+    <section id="view-teacher" class="hidden">
       <div class="card">
-        <div class="row-actions" style="justify-content:space-between;">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px">
           <div>
-            <div class="muted" style="font-size:0.82rem;">房間代碼（學生輸入此 6 碼或掃碼加入）</div>
-            <div class="row-actions mt-2">
-              <span class="room-code-big" id="hostRoomCode">------</span>
-              <button class="btn btn-outline btn-sm" id="btnCopyJoinLink">📋 複製加入連結</button>
-              <button class="btn btn-amber btn-sm" id="btnShowQr">📱 放大 QR</button>
-            </div>
+            <h2 style="margin:0">🧑‍🏫 教師總控台</h2>
+            <div class="tiny">管理 T1～T4 四桌設定、即時檢視個人與小隊總分、匯出成績 CSV</div>
           </div>
-          <div class="text-center">
-            <div class="row-actions" style="justify-content:flex-end;">
-              <span class="pill pill-pine" id="hostStatusBadge">等待中</span>
-              <span class="pill pill-light" id="hostDeckBadge">牌庫剩餘：—</span>
-            </div>
-            <div class="row-actions mt-2" style="justify-content:flex-end;">
-              <button class="btn btn-outline btn-sm" id="btnToggleLog">🛠 自檢與日誌</button>
-              <button class="btn btn-outline btn-sm" id="btnResetGame">↺ 重置回大廳</button>
-            </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <button class="btn btn-amber btn-sm" id="btn-export-csv">📥 匯出全部成績 CSV</button>
+            <button class="btn btn-outline btn-sm" id="btn-teacher-logout">登出控台</button>
           </div>
         </div>
-
-        <div id="hostLogDrawer" class="card-soft mt-3 hidden">
-          <div class="row-actions" style="justify-content:space-between; margin-bottom:8px;">
-            <strong>安全性規則與連線自檢</strong>
-            <button class="btn btn-primary btn-sm" id="btnRunSelfTest">立即執行規則自檢</button>
-          </div>
-          <div id="selfTestSummary" class="muted mb-2">尚未執行自檢（會確認 <code>deckPublic</code> 無洩漏解答、且寫入假 <code>year</code> 會被規則拒絕）。</div>
-          <div class="log-box" id="hostLogBox"></div>
+        <div class="tabs" style="margin-top:14px">
+          <button class="tab-btn active" data-tab="rooms">🎛️ 四桌管理</button>
+          <button class="tab-btn" data-tab="scores">🏆 跨桌總排行</button>
+          <button class="tab-btn" data-tab="cards">📚 牌庫預覽（70 張）</button>
         </div>
       </div>
 
-      <!-- Host Lobby -->
-      <div id="hostLobbyPanel" class="card">
-        <div class="lobby-layout">
-          <div class="lobby-teams-col">
-            <div class="row-actions" style="justify-content:space-between;">
-              <h2>等待小隊加入（<span id="hostTeamCount">0</span> 隊）</h2>
-              <span class="pill pill-light" id="hostLockBadge">開放加入中</span>
-            </div>
-            <div id="hostLobbyTeams" class="team-list mt-2"></div>
-            <p class="muted mt-2" id="hostNoTeamHint">尚無小隊加入。請學生用手機／平板掃描右側 QR Code（自動帶入房號），或手動輸入上方 6 碼房號加入！</p>
-          </div>
+      <div id="t-tab-rooms" class="grid-2"></div>
 
-          <div class="qr-panel">
-            <strong style="font-size:0.9rem; color:var(--pine-dark);">📱 掃碼直接加入房間</strong>
-            <div class="qr-box" id="hostQrBox" title="點擊放大投影"></div>
-            <div class="muted" style="font-size:0.78rem;">點擊 QR Code 可全螢幕放大</div>
-            <div class="qr-url-text" id="hostJoinUrlText"></div>
-          </div>
-        </div>
-
-        <div class="card-soft mt-3">
-          <div class="grid-2">
-            <div>
-              <label for="optHandSize">每隊起始手牌張數（測試建議 2～3 張）</label>
-              <select id="optHandSize">
-                <option value="2">2 張（最快測完＋加牌決勝）</option>
-                <option value="3" selected>3 張（預設測試）</option>
-                <option value="4">4 張（標準節奏）</option>
-              </select>
-            </div>
-            <div>
-              <label for="optTimer">每回合出牌限時</label>
-              <select id="optTimer">
-                <option value="0" selected>不限時（方便教學與實測）</option>
-                <option value="30">30 秒</option>
-                <option value="45">45 秒</option>
-                <option value="60">60 秒</option>
-              </select>
-            </div>
-          </div>
-          <div class="row-actions mt-3">
-            <button class="btn btn-primary btn-lg" id="btnStartGame" disabled>▶ 開始遊戲（並自動鎖房）</button>
-            <button class="btn btn-outline" id="btnToggleLock">🔒 手動鎖定／解鎖房間</button>
-          </div>
-        </div>
-      </div>
-
-      <!-- Host Active Game -->
-      <div id="hostGamePanel" class="hidden">
-        <div id="hostTurnBanner" class="turn-banner wait">
-          <div id="hostTurnText">遊戲準備中…</div>
-          <div class="row-actions">
-            <span class="timer-box hidden" id="hostTimer">--</span>
-            <button class="btn btn-sm btn-outline" id="btnPauseResume">⏸ 暫停</button>
-            <button class="btn btn-sm btn-danger" id="btnSkipTurn">⏭ 強制跳過本回合</button>
-          </div>
-        </div>
-
-        <div id="hostRevealBox" class="reveal-box hidden"></div>
-
+      <div id="t-tab-scores" class="hidden">
         <div class="card">
-          <div class="row-actions" style="justify-content:space-between;">
-            <h2>中央歷史時間線（共 <span id="hostTlCount">0</span> 張）</h2>
-            <span class="muted" style="font-size:0.82rem;">由早到晚排列 ➡</span>
-          </div>
-          <div class="timeline-wrap">
-            <div class="timeline-rail" id="hostTimelineRail"></div>
-          </div>
+          <h3>第 1～4 小隊跨桌總分排行</h3>
+          <div id="t-squad-bars"></div>
         </div>
-
         <div class="card">
-          <h3>各小隊即時狀態</h3>
-          <div id="hostScoreboard" class="team-list mt-2"></div>
+          <h3>全體學生個人成績明細</h3>
+          <div class="tbl-scroll" id="t-all-players"></div>
         </div>
       </div>
 
-      <!-- Host Finished -->
-      <div id="hostFinishedPanel" class="card hidden">
-        <h2 id="hostWinnerHeading">🏆 遊戲結束！</h2>
-        <div id="hostPodium"></div>
-        <button class="btn btn-primary mt-3" id="btnFinishReset">↺ 回到大廳再測一場</button>
-      </div>
-    </section>
-
-    <!-- STUDENT VIEW -->
-    <section id="viewStudent" class="hidden">
-      <div class="card" style="padding:14px 16px;">
-        <div class="row-actions" style="justify-content:space-between;">
-          <div class="row-actions">
-            <span class="team-dot" id="stuMyDot"></span>
-            <strong id="stuMyName" style="font-size:1.08rem;">—</strong>
-            <span class="pill pill-light" id="stuRoomBadge">房號：—</span>
-          </div>
-          <div class="row-actions">
-            <span class="pill pill-pine" id="stuHandBadge">手牌：0</span>
-            <span class="pill pill-gold" id="stuScoreBadge">得分：0</span>
-          </div>
-        </div>
-      </div>
-
-      <!-- Student Lobby -->
-      <div id="stuLobbyPanel" class="card">
-        <h2>⏳ 等待老師開始遊戲</h2>
-        <p class="muted">已成功寫入 <code>teams</code> 並註冊斷線狀態同步！在大廳期間仍可修改隊名。</p>
-        <div class="row-actions mt-2" style="align-items:flex-end;">
-          <div style="flex:1; min-width:180px;">
-            <label for="stuEditName">修改小隊名稱</label>
-            <input type="text" id="stuEditName" maxlength="20" />
-          </div>
-          <button class="btn btn-outline" id="btnStuRename">儲存隊名</button>
-        </div>
-        <h3 class="mt-3">已加入的小隊</h3>
-        <div id="stuLobbyTeams" class="team-list mt-2"></div>
-      </div>
-
-      <!-- Student Active -->
-      <div id="stuGamePanel" class="hidden">
-        <div id="stuTurnBanner" class="turn-banner wait">
-          <div id="stuTurnText">等待開始…</div>
-          <span class="timer-box hidden" id="stuTimer">--</span>
-        </div>
-
-        <div id="stuRevealBox" class="reveal-box hidden"></div>
-
+      <div id="t-tab-cards" class="hidden">
         <div class="card">
-          <div class="row-actions" style="justify-content:space-between;">
-            <h3>中央時間線</h3>
-            <span class="muted" id="stuGapHint" style="font-size:0.8rem;">由早到晚排列 ➡</span>
+          <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:12px">
+            <label style="margin:0">篩選主題：</label>
+            <select id="t-card-filter" style="width:auto;min-width:220px">
+              <option value="all">全部主題（70 張）</option>
+              <option value="world_scout">世界童軍（16 張）</option>
+              <option value="roc_scout">中華民國童軍（含臺灣發展，20 張）</option>
+              <option value="world_guide">世界女童軍（16 張）</option>
+              <option value="tw_guide">中華民國台灣女童軍（18 張）</option>
+            </select>
           </div>
-          <div class="timeline-wrap">
-            <div class="timeline-rail" id="stuTimelineRail"></div>
-          </div>
+          <div class="tbl-scroll" id="t-card-list"></div>
         </div>
-
-        <div class="card">
-          <h3>本隊手牌（點選要打出的事件卡）</h3>
-          <div id="stuHandGrid" class="hand-grid mt-2"></div>
-          <p class="muted mt-2 hidden" id="stuEmptyHandMsg">🎉 本隊手牌已全數清空！等待本輪結束結算結果。</p>
-        </div>
-
-        <div id="stuSubmitBar" class="submit-bar hidden">
-          <div id="stuSubmitSummary" style="font-size:0.92rem; font-weight:700;">尚未選擇位置</div>
-          <button class="btn btn-amber" id="btnStuSubmit" disabled>確認送出</button>
-        </div>
-      </div>
-
-      <!-- Student Finished -->
-      <div id="stuFinishedPanel" class="card hidden">
-        <h2 id="stuWinnerHeading">🏆 遊戲結束！</h2>
-        <div id="stuPodium"></div>
-        <p class="muted mt-3">等待老師重置回大廳即可再玩一場。</p>
       </div>
     </section>
   </main>
 
-  <!-- Fullscreen QR Modal -->
-  <div id="qrModal" class="qr-modal hidden" role="dialog" aria-modal="true" aria-labelledby="qrModalTitle">
-    <div class="qr-modal-card">
-      <h2 id="qrModalTitle">掃描 QR Code 加入小隊</h2>
-      <div class="room-code-big mt-2" id="qrModalCode">------</div>
-      <div class="qr-modal-svg" id="qrModalSvg"></div>
-      <div class="qr-url-text mb-2" id="qrModalUrl"></div>
-      <button class="btn btn-primary btn-block mt-2" id="btnCloseQrModal">關閉（Esc）</button>
+  <!-- Teacher Password Modal -->
+  <div id="pwd-modal" class="modal-backdrop hidden">
+    <div class="modal">
+      <h3>教師控台登入</h3>
+      <p class="muted" style="margin-top:0">請輸入教師管理密碼以開啟四桌控台與成績匯出。</p>
+      <div class="form-row">
+        <input type="password" id="pwd-input" placeholder="請輸入教師密碼" />
+      </div>
+      <div id="pwd-error" class="banner err hidden">密碼錯誤，請再試一次。</div>
+      <div style="display:flex;gap:8px;justify-content:flex-end">
+        <button class="btn btn-outline btn-sm" id="pwd-cancel">取消</button>
+        <button class="btn btn-primary btn-sm" id="pwd-submit">進入控台</button>
+      </div>
     </div>
   </div>
 
-  <script type="module">
-    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-    import { getAuth, signInAnonymously, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-    import {
-      getDatabase, ref, set, update, get, onValue, onDisconnect, serverTimestamp, remove
-    } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+  <!-- QR Modal -->
+  <div id="qr-modal" class="modal-backdrop hidden">
+    <div class="modal" style="text-align:center">
+      <h3 id="qr-title">掃碼加入</h3>
+      <div class="qr-box">
+        <div id="qr-canvas"></div>
+        <div id="qr-url" class="tiny" style="word-break:break-all"></div>
+      </div>
+      <div style="display:flex;gap:8px;justify-content:center;margin-top:12px">
+        <button class="btn btn-primary btn-sm" id="qr-copy">複製連結</button>
+        <button class="btn btn-outline btn-sm" id="qr-close">關閉</button>
+      </div>
+    </div>
+  </div>
 
-    // === 你的 scout-timeline 專案設定 ===
-    const firebaseConfig = {
+  <script>
+    // =========================================================================
+    // Firebase 專案設定（已填入 scout-timeline 實際設定）
+    // =========================================================================
+    const FIREBASE_CONFIG = {
       apiKey: "AIzaSyAfk9zv9AIUaOyv5Gp3kyeZOMGAopp8uuA",
       authDomain: "scout-timeline.firebaseapp.com",
       databaseURL: "https://scout-timeline-default-rtdb.asia-southeast1.firebasedatabase.app",
@@ -910,1628 +581,1134 @@
       measurementId: "G-869Z5V8G8X"
     };
 
-    // === 13 張驗證範例卡牌（來源：童軍運動發展史 NotebookLM 筆記本）===
-    const SAMPLE_CARDS = [
-      { id: "c01", title: "貝登堡誕生", year: 1857, displayDate: "1857 年 2 月 22 日", monthSort: 222, category: "世界童軍", icon: "🎂", hint: "童軍運動創始人出生", fact: "羅伯特·貝登堡生於英國，父親為牛津大學教授兼牧師，母親為海軍上將之女。" },
-      { id: "c02", title: "白浪島實驗露營", year: 1907, displayDate: "1907 年 8 月 1 日", monthSort: 801, category: "世界童軍", icon: "⛺", hint: "世界上第一個童軍露營", fact: "貝登堡召集 20 位青少年分成 4 小隊，在英格蘭普爾港白浪島進行 8 天實驗露營。" },
-      { id: "c03", title: "水晶宮全國大檢閱", year: 1909, displayDate: "1909 年", monthSort: 900, category: "女童軍", icon: "🏟️", hint: "女生現身表達想參與童軍", fact: "英國童子軍在水晶宮前舉行第一次全國大檢閱，現場有一群女生出現表達也想參加童軍活動。" },
-      { id: "c04", title: "貝登堡創立女童軍運動", year: 1910, displayDate: "1910 年", monthSort: 100, category: "女童軍", icon: "🍀", hint: "由艾格尼絲·貝登堡領導", fact: "貝登堡正式創立女童軍運動（Girl Guides Movement），交由妹妹艾格尼絲領導。" },
-      { id: "c05", title: "嚴家麟創立中國第一個童軍團", year: 1912, displayDate: "1912 年 2 月 25 日", monthSort: 225, category: "中華民國童軍", icon: "⚜️", hint: "武昌文華書院宣誓典禮", fact: "嚴家麟在武昌文華書院舉行童子義勇隊宣誓典禮，後被認定為我國童子軍創始紀念日。" },
-      { id: "c06", title: "第一次世界童軍大露營", year: 1920, displayDate: "1920 年 7 月 30 日", monthSort: 730, category: "世界童軍", icon: "🌍", hint: "英國奧林匹亞展覽中心", fact: "來自 34 國共 8,000 名童軍齊聚倫敦奧林匹亞展覽中心，貝登堡被尊稱為世界童軍總長。" },
-      { id: "c07", title: "基隆尋常高等小學校少年團成立", year: 1925, displayDate: "1925 年 6 月 17 日", monthSort: 617, category: "臺灣童軍", icon: "🚢", hint: "臺灣早期 boy scout 組織成立典禮", fact: "1925 年 6 月 17 日舉行成立典禮，是臺灣首度以 boy scout 為名的童軍組織紀錄之一。" },
-      { id: "c08", title: "臺北樺山尋常小學校少年團成立", year: 1925, displayDate: "1925 年 6 月 18 日", monthSort: 618, category: "臺灣童軍", icon: "🏫", hint: "臺灣早期 boy scout 組織成立典禮", fact: "1925 年 6 月 18 日舉行成立典禮，與基隆同為 1925 年（可實測同年份雙向判定）。" },
-      { id: "c09", title: "世界女童軍總會（WAGGGS）成立", year: 1928, displayDate: "1928 年", monthSort: 100, category: "女童軍", icon: "🌐", hint: "總部設於英國倫敦", fact: "世界女童軍總會於 1928 年成立，與世界童軍運動組織並列兩大世界童軍組織。" },
-      { id: "c10", title: "中國童子軍總會正式成立", year: 1934, displayDate: "1934 年（民國 23 年）", monthSort: 100, category: "中華民國童軍", icon: "🏛️", hint: "總會正式設立", fact: "民國 23 年（1934 年）正式成立中國童子軍總會。" },
-      { id: "c11", title: "中國童子軍總會加入世界童軍組織", year: 1937, displayDate: "1937 年（民國 26 年）", monthSort: 100, category: "中華民國童軍", icon: "🤝", hint: "加入國際童軍組織", fact: "民國 26 年（1937 年）獲准加入世界童軍組織迄今。" },
-      { id: "c12", title: "中國童子軍總會完成社團法人登記", year: 1990, displayDate: "1990 年（民國 79 年）", monthSort: 100, category: "中華民國童軍", icon: "📜", hint: "依人民團體法完成立案", fact: "民國 79 年（1990 年）依內政部人民團體法規定完成社會團體立案與社團法人登記。" },
-      { id: "c13", title: "正式更名為「中華民國童軍」", year: 2009, displayDate: "2009 年 6 月 7 日", monthSort: 607, category: "中華民國童軍", icon: "✨", hint: "會員代表大會通過更名", fact: "2009 年 6 月 7 日經會員代表大會通過，由中國童子軍正式更名為現名中華民國童軍。" }
-    ];
+    // 教師控台預設密碼（課堂防誤觸用途；建議勿與重要系統共用）
+    const TEACHER_PWD = "tcckjh20839";
 
-    const BADGE_COLORS = ["#1E4D3B", "#B87A24", "#2B6CB0", "#B93F3B", "#6B46C1", "#0F766E", "#C05621", "#334155"];
-    const ROOM_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // 符合 /^[A-HJ-NP-Z2-9]{6}$/
-
-    // === 內建零依賴 QR Code 向量產生器（ISO/IEC 18004, Byte mode, ECC M, V1–V10）===
-    const GF_EXP = new Uint8Array(512);
-    const GF_LOG = new Uint8Array(256);
-    {
-      let x = 1;
-      for (let i = 0; i < 255; i++) {
-        GF_EXP[i] = x;
-        GF_LOG[x] = i;
-        x <<= 1;
-        if (x & 0x100) x ^= 0x11d;
-      }
-      for (let i = 255; i < 512; i++) GF_EXP[i] = GF_EXP[i - 255];
-    }
-    const QR_M_SPECS = [
-      null,
-      [10, [],           [[1, 16]]],
-      [16, [6, 18],      [[1, 28]]],
-      [26, [6, 22],      [[1, 44]]],
-      [18, [6, 26],      [[2, 32]]],
-      [24, [6, 30],      [[2, 43]]],
-      [16, [6, 34],      [[4, 27]]],
-      [18, [6, 22, 38],  [[4, 31]]],
-      [22, [6, 24, 42],  [[2, 38], [2, 39]]],
-      [22, [6, 26, 46],  [[3, 36], [2, 37]]],
-      [26, [6, 28, 50],  [[4, 43], [1, 44]]]
-    ];
-    function gfMul(a, b) {
-      return (a === 0 || b === 0) ? 0 : GF_EXP[GF_LOG[a] + GF_LOG[b]];
-    }
-    function rsGenPoly(degree) {
-      let poly = [1];
-      for (let i = 0; i < degree; i++) {
-        const next = new Array(poly.length + 1).fill(0);
-        const factor = GF_EXP[i];
-        for (let j = 0; j < poly.length; j++) {
-          next[j] ^= poly[j];
-          next[j + 1] ^= gfMul(poly[j], factor);
-        }
-        poly = next;
-      }
-      return poly;
-    }
-    function rsEncode(data, ecLen) {
-      const gen = rsGenPoly(ecLen);
-      const res = data.concat(new Array(ecLen).fill(0));
-      for (let i = 0; i < data.length; i++) {
-        const coef = res[i];
-        if (coef !== 0) {
-          for (let j = 1; j < gen.length; j++) res[i + j] ^= gfMul(gen[j], coef);
-        }
-      }
-      return res.slice(data.length);
-    }
-    function encodeQRMatrix(text) {
-      const dataBytes = new TextEncoder().encode(text);
-      let version = null;
-      for (let v = 1; v <= 10; v++) {
-        const [, , blkSpec] = QR_M_SPECS[v];
-        const totalDataCw = blkSpec.reduce((s, [c, d]) => s + c * d, 0);
-        const ccBits = v <= 9 ? 8 : 16;
-        if (4 + ccBits + dataBytes.length * 8 <= totalDataCw * 8) {
-          version = v;
-          break;
-        }
-      }
-      if (version === null) throw new Error("網址超過 213 bytes");
-
-      const [ecPerBlk, align, blkSpec] = QR_M_SPECS[version];
-      const totalDataCw = blkSpec.reduce((s, [c, d]) => s + c * d, 0);
-      const ccBits = version <= 9 ? 8 : 16;
-
-      const bits = [];
-      const pushBits = (val, n) => {
-        for (let i = n - 1; i >= 0; i--) bits.push((val >> i) & 1);
-      };
-      pushBits(0b0100, 4);
-      pushBits(dataBytes.length, ccBits);
-      for (const b of dataBytes) pushBits(b, 8);
-      pushBits(0, Math.min(4, totalDataCw * 8 - bits.length));
-      while (bits.length % 8 !== 0) bits.push(0);
-
-      const cw = [];
-      for (let i = 0; i < bits.length; i += 8) {
-        let val = 0;
-        for (let j = 0; j < 8; j++) val = (val << 1) | bits[i + j];
-        cw.push(val);
-      }
-      const pads = [0xec, 0x11];
-      for (let pi = 0; cw.length < totalDataCw; pi++) cw.push(pads[pi & 1]);
-
-      const dataBlocks = [];
-      const ecBlocks = [];
-      let offset = 0;
-      for (const [count, dlen] of blkSpec) {
-        for (let k = 0; k < count; k++) {
-          const blk = cw.slice(offset, offset + dlen);
-          offset += dlen;
-          dataBlocks.push(blk);
-          ecBlocks.push(rsEncode(blk, ecPerBlk));
-        }
-      }
-      const interleaved = [];
-      const maxDlen = Math.max(...dataBlocks.map((b) => b.length));
-      for (let i = 0; i < maxDlen; i++) {
-        for (const b of dataBlocks) if (i < b.length) interleaved.push(b[i]);
-      }
-      for (let i = 0; i < ecPerBlk; i++) {
-        for (const b of ecBlocks) interleaved.push(b[i]);
-      }
-
-      const size = 17 + 4 * version;
-      const mat = Array.from({ length: size }, () => new Uint8Array(size));
-      const isFunc = Array.from({ length: size }, () => new Uint8Array(size));
-      const setFunc = (r, c, dark) => {
-        mat[r][c] = dark ? 1 : 0;
-        isFunc[r][c] = 1;
-      };
-      const placeFinder = (r0, c0) => {
-        for (let dr = -1; dr <= 7; dr++) {
-          for (let dc = -1; dc <= 7; dc++) {
-            const r = r0 + dr, c = c0 + dc;
-            if (r >= 0 && r < size && c >= 0 && c < size) {
-              const inOuter = dr >= 0 && dr <= 6 && dc >= 0 && dc <= 6;
-              const dark = inOuter && (dr === 0 || dr === 6 || dc === 0 || dc === 6 || (dr >= 2 && dr <= 4 && dc >= 2 && dc <= 4));
-              setFunc(r, c, dark);
-            }
-          }
-        }
-      };
-      placeFinder(0, 0);
-      placeFinder(0, size - 7);
-      placeFinder(size - 7, 0);
-
-      for (let i = 8; i < size - 8; i++) {
-        setFunc(6, i, i % 2 === 0);
-        setFunc(i, 6, i % 2 === 0);
-      }
-      for (const ar of align) {
-        for (const ac of align) {
-          if ((ar === 6 && ac === 6) || (ar === 6 && ac === size - 7) || (ar === size - 7 && ac === 6)) continue;
-          for (let dr = -2; dr <= 2; dr++) {
-            for (let dc = -2; dc <= 2; dc++) {
-              setFunc(ar + dr, ac + dc, Math.abs(dr) === 2 || Math.abs(dc) === 2 || (dr === 0 && dc === 0));
-            }
-          }
-        }
-      }
-      for (let i = 0; i < 9; i++) {
-        if (i !== 6) {
-          setFunc(8, i, false);
-          setFunc(i, 8, false);
-        }
-      }
-      for (let i = 0; i < 8; i++) setFunc(8, size - 1 - i, false);
-      for (let i = 0; i < 7; i++) setFunc(size - 1 - i, 8, false);
-      setFunc(size - 8, 8, true);
-
-      if (version >= 7) {
-        const vdata = version << 12;
-        let remV = vdata;
-        for (let i = 17; i >= 12; i--) {
-          if ((remV >> i) & 1) remV ^= 0x1f25 << (i - 12);
-        }
-        const vbits = vdata | remV;
-        for (let i = 0; i < 18; i++) {
-          const bit = ((vbits >> i) & 1) === 1;
-          const r = Math.floor(i / 3);
-          const c = size - 11 + (i % 3);
-          setFunc(r, c, bit);
-          setFunc(c, r, bit);
-        }
-      }
-
-      const stream = [];
-      for (const byte of interleaved) {
-        for (let i = 7; i >= 0; i--) stream.push((byte >> i) & 1);
-      }
-      let bi = 0, upward = true;
-      for (let c = size - 1; c > 0; c -= 2) {
-        if (c === 6) c--;
-        for (let step = 0; step < size; step++) {
-          const r = upward ? size - 1 - step : step;
-          for (const dc of [0, -1]) {
-            const cc = c + dc;
-            if (!isFunc[r][cc] && bi < stream.length) mat[r][cc] = stream[bi++];
-          }
-        }
-        upward = !upward;
-      }
-
-      const maskCond = (m, r, c) => {
-        switch (m) {
-          case 0: return (r + c) % 2 === 0;
-          case 1: return r % 2 === 0;
-          case 2: return c % 3 === 0;
-          case 3: return (r + c) % 3 === 0;
-          case 4: return (Math.floor(r / 2) + Math.floor(c / 3)) % 2 === 0;
-          case 5: return ((r * c) % 2 + (r * c) % 3) === 0;
-          case 6: return (((r * c) % 2 + (r * c) % 3) % 2) === 0;
-          default: return (((r + c) % 2 + (r * c) % 3) % 2) === 0;
-        }
-      };
-      const drawFormat = (g, m) => {
-        const data5 = (0b00 << 3) | m; // ECC Level M = 00
-        let remF = data5 << 10;
-        for (let i = 14; i >= 10; i--) {
-          if ((remF >> i) & 1) remF ^= 0x537 << (i - 10);
-        }
-        const fmt = ((data5 << 10) | remF) ^ 0x5412;
-        for (let i = 0; i < 15; i++) {
-          const bit = (fmt >> i) & 1;
-          if (i < 6) g[i][8] = bit;
-          else if (i < 8) g[i + 1][8] = bit;
-          else if (i === 8) g[8][7] = bit;
-          else g[8][14 - i] = bit;
-          if (i < 8) g[8][size - 1 - i] = bit;
-          else g[size - 15 + i][8] = bit;
-        }
-      };
-      const p1 = [1, 0, 1, 1, 1, 0, 1, 0, 0, 0, 0];
-      const p2 = [0, 0, 0, 0, 1, 0, 1, 1, 1, 0, 1];
-      const penalty = (g) => {
-        let score = 0;
-        for (let r = 0; r < size; r++) {
-          let run = 1;
-          for (let c = 1; c < size; c++) {
-            if (g[r][c] === g[r][c - 1]) run++;
-            else { if (run >= 5) score += run - 2; run = 1; }
-          }
-          if (run >= 5) score += run - 2;
-        }
-        for (let c = 0; c < size; c++) {
-          let run = 1;
-          for (let r = 1; r < size; r++) {
-            if (g[r][c] === g[r - 1][c]) run++;
-            else { if (run >= 5) score += run - 2; run = 1; }
-          }
-          if (run >= 5) score += run - 2;
-        }
-        for (let r = 0; r < size - 1; r++) {
-          for (let c = 0; c < size - 1; c++) {
-            const v = g[r][c];
-            if (v === g[r][c + 1] && v === g[r + 1][c] && v === g[r + 1][c + 1]) score += 3;
-          }
-        }
-        for (let r = 0; r < size; r++) {
-          for (let c = 0; c <= size - 11; c++) {
-            let m1 = true, m2 = true;
-            for (let k = 0; k < 11; k++) {
-              if (g[r][c + k] !== p1[k]) m1 = false;
-              if (g[r][c + k] !== p2[k]) m2 = false;
-              if (!m1 && !m2) break;
-            }
-            if (m1 || m2) score += 40;
-          }
-        }
-        for (let c = 0; c < size; c++) {
-          for (let r = 0; r <= size - 11; r++) {
-            let m1 = true, m2 = true;
-            for (let k = 0; k < 11; k++) {
-              if (g[r + k][c] !== p1[k]) m1 = false;
-              if (g[r + k][c] !== p2[k]) m2 = false;
-              if (!m1 && !m2) break;
-            }
-            if (m1 || m2) score += 40;
-          }
-        }
-        let dark = 0;
-        for (let r = 0; r < size; r++) for (let c = 0; c < size; c++) dark += g[r][c];
-        const pct = Math.floor((dark * 100) / (size * size));
-        const m5 = pct % 5;
-        const prev5 = Math.floor(Math.abs(pct - m5 - 50) / 5);
-        const next5 = Math.floor(Math.abs(pct - m5 + 5 - 50) / 5);
-        score += Math.min(prev5, next5) * 10;
-        return score;
-      };
-
-      let bestScore = Infinity;
-      let bestMat = null;
-      for (let m = 0; m < 8; m++) {
-        const g = mat.map((row) => Uint8Array.from(row));
-        for (let r = 0; r < size; r++) {
-          for (let c = 0; c < size; c++) {
-            if (!isFunc[r][c] && maskCond(m, r, c)) g[r][c] ^= 1;
-          }
-        }
-        drawFormat(g, m);
-        const sc = penalty(g);
-        if (sc < bestScore) {
-          bestScore = sc;
-          bestMat = g;
-        }
-      }
-      return bestMat;
-    }
-    function makeQrSvg(text) {
-      const mat = encodeQRMatrix(text);
-      const size = mat.length;
-      const quiet = 4;
-      const total = size + quiet * 2;
-      let d = "";
-      for (let r = 0; r < size; r++) {
-        for (let c = 0; c < size; c++) {
-          if (mat[r][c]) d += `M${c + quiet} ${r + quiet}h1v1h-1z`;
-        }
-      }
-      return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${total} ${total}" shape-rendering="crispEdges" role="img" aria-label="加入房間 QR Code"><rect width="${total}" height="${total}" fill="#ffffff"/><path d="${d}" fill="#000000"/></svg>`;
-    }
-
-    // 偵測 file://
-    if (location.protocol === "file:") {
-      document.getElementById("fileProtoWarn").classList.remove("hidden");
-    }
-
-    const app = initializeApp(firebaseConfig);
-    const auth = getAuth(app);
-    const db = getDatabase(app);
-
-    // State
-    let myUid = null;
-    let isConnected = false;
-    let serverTimeOffset = 0;
-    let mode = "landing"; // 'landing' | 'host' | 'student'
-    let roomCode = null;
-    let myTeamId = null;
-    let selectedColor = BADGE_COLORS[0];
-
-    let unsubs = [];
-    let roomData = {
-      meta: null,
-      teams: {},
-      timeline: [],
-      turn: null,
-      lastResult: null,
-      deckPublic: {},
-      deckState: null,
-      submissions: {}
+    const ROOM_IDS = ["T1", "T2", "T3", "T4"];
+    const THEMES = {
+      world_scout: { label: "世界童軍", desc: "貝登堡、白浪島、《童軍警探》、世界大露營與 WOSM 里程碑" },
+      roc_scout: { label: "中華民國童軍", desc: "嚴家麟武昌創團、日治臺灣少年團、戰後復會與更名發展" },
+      world_guide: { label: "世界女童軍", desc: "水晶宮檢閱、女童軍起源、WAGGGS 成立與世界中心" },
+      tw_guide: { label: "中華民國台灣女童軍", desc: "上海明智女校、臺北總會成立、加入 WAGGGS 與更名進程" },
+      all: { label: "四大主題綜合", desc: "混洗全部 70 張童軍與女童軍發展史卡牌挑戰！" }
     };
+    const DEFAULT_ROOM_CONFIG = {
+      T1: { mode: "solo", theme: "world_scout", title: "第 1 桌｜世界童軍", handSize: 5, soloCount: 8 },
+      T2: { mode: "solo", theme: "roc_scout", title: "第 2 桌｜中華民國童軍", handSize: 5, soloCount: 8 },
+      T3: { mode: "solo", theme: "world_guide", title: "第 3 桌｜世界女童軍", handSize: 5, soloCount: 8 },
+      T4: { mode: "solo", theme: "tw_guide", title: "第 4 桌｜中華民國台灣女童軍", handSize: 5, soloCount: 8 }
+    };
+    const SQUAD_COLORS = { 1: "#1e4d3b", 2: "#b87a24", 3: "#2c5f8a", 4: "#7f3955" };
 
-    let selectedCardId = null;
-    let selectedGapIndex = null;
-    let submittingTurnKey = null;
-    let processedTurnKeys = new Set();
-    let timerInterval = null;
-    let hostLogs = [];
+    // =========================================================================
+    // 卡牌資料庫（70 張｜整理自「童軍運動發展史」筆記本來源）
+    // 注意：title 與 hint 不含年份數字，避免爆雷
+    // =========================================================================
+    const CARDS = [
+      // 主題 1：世界童軍 (16 張)
+      { id:"ws01", theme:"world_scout", tag:"世界童軍", year:1857, sort:1857.0222, dateLabel:"1857 年 2 月 22 日", title:"貝登堡誕生", hint:"英國一位牛津教授之子誕生，他的生日日後成為童軍創辦人紀念日。", desc:"羅伯特·貝登堡（Robert Baden-Powell）生於英國，父親為牛津大學教授兼牧師，母親為海軍上將之女。" },
+      { id:"ws02", theme:"world_scout", tag:"世界童軍", year:1883, sort:1883.01, dateLabel:"1883 年", title:"基督少年軍成立", hint:"威廉·亞歷山大·史密斯創立青少年組織，啟發了後來童軍的訓練構想。", desc:"基督少年軍（Boys' Brigade）以訓練青少年從事社會服務為宗旨，是影響貝登堡設計童軍制度的重要參考組織。" },
+      { id:"ws03", theme:"world_scout", tag:"世界童軍", year:1899, sort:1899.10, dateLabel:"1899 年", title:"梅富根城戰役與斥候手冊", hint:"南非布爾戰爭中少年傳令團表現出色，同年出版軍用偵察手冊。", desc:"貝登堡於梅富根被圍期間運用少年學生軍團協助傳令，同年撰寫《士官與士兵的警探手冊》，成為日後童軍教材基礎。" },
+      { id:"ws04", theme:"world_scout", tag:"世界童軍", year:1906, sort:1906.01, dateLabel:"1906 年", title:"西頓贈送《樺木卷》", hint:"叢林印地安人組織創辦人與貝登堡交流青少年組訓理念。", desc:"美國叢林印地安人組織創辦人歐尼斯特·湯普森·西頓（Ernest Thompson Seton）致贈《The Birch Bark Roll》，部分理念融入童軍著作。" },
+      { id:"ws05", theme:"world_scout", tag:"世界童軍", year:1907, sort:1907.0801, dateLabel:"1907 年 8 月 1 日", title:"白浪島實驗露營", hint:"20 位青少年分成麻鷸、渡鴉、狼、公牛四小隊進行實驗露營。", desc:"貝登堡在英國普勒港白浪島舉辦 8 天實驗露營（8/1–8/8），驗證小隊制度與警探技能，被公認為世界童軍運動的起源。" },
+      { id:"ws06", theme:"world_scout", tag:"世界童軍", year:1908, sort:1908.0501, dateLabel:"1908 年 1～5 月", title:"《童軍警探》出版", hint:"原本分六期雙週刊連載，五月正式集結成裝訂書發行。", desc:"《Scouting for Boys》於 1 月起連載、5 月 1 日集結成第一版單行本，將地圖閱讀、指北針、旗語與追蹤轉化為青少年讀物。" },
+      { id:"ws07", theme:"world_scout", tag:"世界童軍", year:1909, sort:1909.0904, dateLabel:"1909 年 9 月 4 日", title:"倫敦水晶宮大檢閱", hint:"一萬一千名英國童軍齊聚，會中介紹虔敬聚會並有女孩登場。", desc:"英國首次全國童軍大檢閱於倫敦水晶宮舉行，被視為世界大露營前身；會中也介紹了跨宗派的虔敬聚會（Scouts' Own）。" },
+      { id:"ws08", theme:"world_scout", tag:"世界童軍", year:1912, sort:1912.10, dateLabel:"1912 年", title:"貝登堡與奧莉芙結婚", hint:"兩人同為 2 月 22 日出生，婚後攜手環遊世界推廣童軍運動。", desc:"貝登堡與奧莉芙·聖克萊·索姆斯在英國結婚，日後共同推動全球男女童軍運動。" },
+      { id:"ws09", theme:"world_scout", tag:"世界童軍", year:1919, sort:1919.09, dateLabel:"1919 年", title:"極偉園與首次木章訓練", hint:"倫敦近郊成立成人領袖專屬訓練營地，頒授首屆木章訓練。", desc:"英國童軍總會取得極偉園（Gilwell Park）作為成人訓練場地，同年舉辦第一次木章（Wood Badge）訓練營。" },
+      { id:"ws10", theme:"world_scout", tag:"世界童軍", year:1920, sort:1920.0730, dateLabel:"1920 年 7 月 30 日", title:"第 1 次世界童軍大露營", hint:"34 國共 8,000 名童軍齊聚倫敦奧林匹亞展覽中心，貝登堡獲推舉總長。", desc:"第 1 次世界大露營展現一次大戰後的國際兄弟情誼，貝登堡在會中被尊稱為「世界童軍總長（Chief Scout of the World）」。" },
+      { id:"ws11", theme:"world_scout", tag:"世界童軍", year:1922, sort:1922.07, dateLabel:"1922 年", title:"巴黎會議建立國際童軍組織", hint:"延續先前成立的童軍國際局，於巴黎正式設立國際會議與委員會。", desc:"各國童軍代表於巴黎會議正式建立國際童軍運動會議、委員會與國際童軍局，成為世界童軍運動組織（WOSM）的前身。" },
+      { id:"ws12", theme:"world_scout", tag:"世界童軍", year:1929, sort:1929.0917, dateLabel:"1929 年 9 月 17 日", title:"貝登堡獲封男爵", hint:"英國授封其為「極偉的男爵」，他捐出封地作為全球童軍領袖培訓基地。", desc:"貝登堡受封男爵爵位，並以「極偉的貝登堡」自稱，象徵極偉園在國際童軍領袖培訓中的地位。" },
+      { id:"ws13", theme:"world_scout", tag:"世界童軍", year:1937, sort:1937.08, dateLabel:"1937 年", title:"荷蘭第 5 次世界大露營告別", hint:"創辦人於荷蘭世界大露營向全球童軍發表告別演說。", desc:"貝登堡在荷蘭第 5 次世界童軍大露營後淡出公開童軍活動，留下勉勵童軍「留給世界比你發現時更好」的叮嚀。" },
+      { id:"ws14", theme:"world_scout", tag:"世界童軍", year:1941, sort:1941.0108, dateLabel:"1941 年 1 月 8 日", title:"貝登堡於肯亞辭世", hint:"長眠肯亞山麓，墓碑刻著「圓中一點」的追蹤記號。", desc:"貝登堡逝世於肯亞尼耶利，墓碑上的追蹤記號「⊙」意義為「我已回（Gone Home）」。" },
+      { id:"ws15", theme:"world_scout", tag:"世界童軍", year:1961, sort:1961.01, dateLabel:"1961 年", title:"重組為世界童軍運動組織", hint:"原本的國際童軍運動會議正式更名並確立現行三大架構。", desc:"1961 年重組為 WOSM（World Organization of the Scout Movement），分設世界童軍會議、世界童軍委員會與世界童軍局。" },
+      { id:"ws16", theme:"world_scout", tag:"世界童軍", year:1983, sort:1983.07, dateLabel:"1983 年", title:"加拿大承辦第 15 屆世界大露營", hint:"前一次原訂在伊朗舉行卻因政情取消，改由加拿大接手辦理。", desc:"原訂 1979 年於伊朗舉行的世界大露營因政情不穩取消，改於 1983 年在加拿大舉辦第 15 屆世界童軍大露營。" },
 
-    // Helpers
-    const $ = (id) => document.getElementById(id);
-    function esc(str) {
-      return String(str ?? "").replace(/[&<>"']/g, (m) => ({
-        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
-      }[m]));
-    }
-    function serverNow() {
-      return Date.now() + serverTimeOffset;
-    }
-    function toArray(val) {
-      if (!val) return [];
-      if (Array.isArray(val)) return val.filter((x) => x !== null && x !== undefined);
-      return Object.values(val).filter((x) => x !== null && x !== undefined);
-    }
-    function getTeamHand(team) {
-      return toArray(team?.hand);
-    }
-    function genRoomCode() {
-      let s = "";
-      for (let i = 0; i < 6; i++) s += ROOM_CHARS[Math.floor(Math.random() * ROOM_CHARS.length)];
-      return s;
-    }
-    function shuffle(arr) {
-      const a = [...arr];
+      // 主題 2：中華民國童軍（含臺灣童軍發展，20 張）
+      { id:"rc01", theme:"roc_scout", tag:"中華民國童軍", year:1909, sort:1909.05, dateLabel:"1909 年", title:"上海出現外僑龍童軍", hint:"童軍風潮傳入中國，外籍人士率先在上海組成早期童軍團。", desc:"隨著英國童軍熱潮外傳，上海於 1909 年即成立外僑「龍童軍（Dragon Scouts）」。" },
+      { id:"rc02", theme:"roc_scout", tag:"中華民國童軍", year:1912, sort:1912.0225, dateLabel:"1912 年 2 月 25 日", title:"嚴家麟創立武昌文華書院首團", hint:"舉行童子義勇隊宣誓典禮，後被認定為我國童軍創始紀念日。", desc:"嚴家麟在湖北武昌文華書院創立中國第一個童軍團，揭開中華民國童軍運動序幕。" },
+      { id:"rc03", theme:"roc_scout", tag:"中華民國童軍", year:1913, sort:1913.01, dateLabel:"1913 年", title:"上海中華童子軍協會成立", hint:"華童公學校長康普召開會議，決定採用「中華童子軍」名稱。", desc:"康普（Kemp）召開童子軍教育會議，確立「中華童子軍」稱謂並成立上海中華童子軍協會推廣。" },
+      { id:"rc04", theme:"roc_scout", tag:"臺灣童軍", year:1915, sort:1915.0428, dateLabel:"1915 年 4 月", title:"臺灣鐵道部少年義勇團成立", hint:"《臺灣日日新報》報導貝登堡運動後，鐵道部員子弟率先組團。", desc:"日治時期臺灣早期少年義勇團以鐵道部子弟為主成立，隨後擴及桃園、新竹、臺中、嘉義、臺南等地。" },
+      { id:"rc05", theme:"roc_scout", tag:"中華民國童軍", year:1915, sort:1915.05, dateLabel:"1915 年", title:"上海遠東區運動會童軍服務", hint:"300 名童軍協助維持秩序與救護旗語表演，促成籌組全國協會。", desc:"第二屆遠東區運動會期間童軍表現獲得社會肯定，各界遂決定組織「中華全國童子軍協會」。" },
+      { id:"rc06", theme:"roc_scout", tag:"臺灣童軍", year:1923, sort:1923.12, dateLabel:"1923 年", title:"總督內田嘉吉在臺推廣少年團", hint:"主張廢止軍事教育，將歐美現代少年團訓練介紹到臺灣。", desc:"曾任東京市副手的臺灣總督內田嘉吉公開提倡現代少年團運動，推動教育型童軍活動進入臺灣。" },
+      { id:"rc07", theme:"roc_scout", tag:"臺灣童軍", year:1925, sort:1925.0617, dateLabel:"1925 年 6 月 17 日", title:"臺灣首見加盟少年團結團", hint:"臺北樺山小學校與基隆尋常高等小學校舉行少年團成立典禮。", desc:"此為以 Boy Scout（ボーイスカウト）為名的童軍組織首次在臺紀錄，樺山少年團為臺灣首個日本聯盟加盟團。" },
+      { id:"rc08", theme:"roc_scout", tag:"臺灣童軍", year:1929, sort:1929.01, dateLabel:"1929 年", title:"豐原公學校少年團成立", hint:"臺灣第一個由本島人（臺灣本地學生）組成之少年團。", desc:"設於臺中豐原的豐原公學校成立少年團，象徵臺灣本地學生正式參與少年團訓練。" },
+      { id:"rc09", theme:"roc_scout", tag:"中華民國童軍", year:1930, sort:1930.0418, dateLabel:"1930 年 4 月 18 日", title:"首次全國大檢閱及大露營", hint:"於南京市小營操場盛大集結，展現全國童軍組織規模。", desc:"中國童子軍在南京小營操場舉行第一次全國大檢閱及大露營。" },
+      { id:"rc10", theme:"roc_scout", tag:"中華民國童軍", year:1934, sort:1934.01, dateLabel:"1934 年", title:"中國童子軍總會於南京成立", hint:"依張忠仁提議正式設總會；同年臺東呂家公學校亦組原民少年團。", desc:"「中國童子軍總會」在南京正式成立；同一年臺灣臺東呂家公學校（今利嘉國小）也成立首個以蕃人公學校為主的少年團。" },
+      { id:"rc11", theme:"roc_scout", tag:"臺灣童軍", year:1935, sort:1935.01, dateLabel:"1935 年", title:"臺灣首次少年團指導員實修所", hint:"獲國際極偉園認可的服務員訓練首度在臺灣舉辦。", desc:"少年團指導員實修所開辦，開啟臺灣本土系統化培育童軍服務員的歷史。" },
+      { id:"rc12", theme:"roc_scout", tag:"中華民國童軍", year:1937, sort:1937.12, dateLabel:"1937 年 12 月", title:"正式加入世界童軍運動組織", hint:"總會獲准成為國際大家庭成員，與全球童軍展開交流。", desc:"中國童子軍總會正式成為世界童軍運動組織（WOSM）會員，開啟國際童軍交流。" },
+      { id:"rc13", theme:"roc_scout", tag:"中華民國童軍", year:1942, sort:1942.0225, dateLabel:"1942 年 2 月 25 日", title:"確認嚴家麟為創始人", hint:"於重慶舉辦創始三十週年紀念榮典並正式表揚創始人。", desc:"在重慶廣播大廈舉辦「中國童子軍創始三十週年紀念」，正式確認嚴家麟先生為創始人。" },
+      { id:"rc14", theme:"roc_scout", tag:"中華民國童軍", year:1950, sort:1950.01, dateLabel:"1950 年", title:"總會於臺北重新建立復會", hint:"因先前國共內戰導致國際聯繫中斷，遷臺後重啟運作與爭取會籍。", desc:"中國童子軍總會在臺北復會，開始推動各項改革並爭取恢復世界會籍。" },
+      { id:"rc15", theme:"roc_scout", tag:"臺灣童軍", year:1957, sort:1957.01, dateLabel:"1957 年", title:"恢復世界會籍並導入木章訓練", hint:"將童軍課與三項登記分離，派員赴極偉園受訓後設臺灣分營。", desc:"1957 年正式恢復 WOSM 會籍，吳兆棠、陳忠信、劉元孝赴極偉園受訓，奠定戰後臺灣木章服務員訓練基礎。" },
+      { id:"rc16", theme:"roc_scout", tag:"中華民國童軍", year:1961, sort:1961.01, dateLabel:"1961 年", title:"決議推展幼童軍活動", hint:"總會全國理事會通過於民國五十年擴大推動國小年齡階段童軍。", desc:"全國理事會決議推展幼童軍（8～12 歲），此後各國民小學陸續成立幼童軍團並辦理三項登記。" },
+      { id:"rc17", theme:"roc_scout", tag:"中華民國童軍", year:1988, sort:1988.01, dateLabel:"1988 年", title:"決議推展稚齡童軍活動", hint:"為更低年級學童增設階段（民國七十七年決議），往下延伸童軍教育。", desc:"總會全國理事會決議推展稚齡童軍（5～8 歲），完善各年齡層童軍階段。" },
+      { id:"rc18", theme:"roc_scout", tag:"中華民國童軍", year:1990, sort:1990.01, dateLabel:"1990 年", title:"完成社團法人立案登記", hint:"依內政部《人民團體法》完成社會團體立案（民國七十九年）。", desc:"中國童子軍總會完成社會團體立案與社團法人登記，組織運作更趨制度化。" },
+      { id:"rc19", theme:"roc_scout", tag:"中華民國童軍", year:2004, sort:2004.07, dateLabel:"2004 年", title:"花蓮舉辦第 12 次世界羅浮大會", hint:"世界級青年童軍國際盛會首度於臺灣東岸花蓮登場。", desc:"中華民國童軍於花蓮縣主辦第 12 次世界羅浮童軍大會（World Scout Moot），吸引多國羅浮青年參加。" },
+      { id:"rc20", theme:"roc_scout", tag:"中華民國童軍", year:2009, sort:2009.0607, dateLabel:"2009 年 6 月 7 日", title:"正式更名為「中華民國童軍」", hint:"大會修訂會名、諾言與歌名；同年七月於烏山頭辦全球華人大露營。", desc:"會員代表大會通過將中國童子軍正式改名為中華民國童軍總會；7 月於臺南烏山頭水庫舉行第 1 次全球華人童軍大露營。" },
+
+      // 主題 3：世界女童軍 (16 張)
+      { id:"wg01", theme:"world_guide", tag:"世界女童軍", year:1909, sort:1909.0904, dateLabel:"1909 年 9 月 4 日", title:"水晶宮大檢閱女孩登場", hint:"一群女孩穿起童軍制服出現在遊行隊伍尾端，自稱想加入童軍。", desc:"在倫敦水晶宮萬人檢閱中，女孩們向貝登堡請願參與，成為世界女童軍運動的歷史起點。" },
+      { id:"wg02", theme:"world_guide", tag:"世界女童軍", year:1910, sort:1910.01, dateLabel:"1910 年", title:"女童軍運動正式創立", hint:"貝登堡請妹妹艾格妮絲擔任首任總領袖，將女孩組織命名 Girl Guides。", desc:"艾格妮絲·貝登堡（Agnes Baden-Powell）改編《童軍警探》成為女孩手冊，正式創立平行於男童軍的女童軍運動。" },
+      { id:"wg03", theme:"world_guide", tag:"世界女童軍", year:1912, sort:1912.03, dateLabel:"1912 年", title:"美國女童軍創立", hint:"貝登堡的友人茱麗葉·高登·羅把女童軍理念帶回大西洋彼岸。", desc:"受貝登堡鼓勵，茱麗葉·高登·羅（Juliette Gordon Low）在美國建立美國女童軍（Girl Scouts of the USA）。" },
+      { id:"wg04", theme:"world_guide", tag:"世界女童軍", year:1914, sort:1914.01, dateLabel:"1914 年", title:"玫瑰童軍（幼女童軍前身）成立", hint:"專為年幼女孩設立的第一個分支，不久後改名為 Brownies。", desc:"艾格妮絲針對 8～11 歲女孩創立玫瑰童軍（Rosebuds），約一年後改以英國傳說小幫手為名改稱 Brownies。" },
+      { id:"wg05", theme:"world_guide", tag:"世界女童軍", year:1918, sort:1918.01, dateLabel:"1918 年", title:"奧莉芙就任英國女童軍總領袖", hint:"貝登堡夫人正式掌理英國女童軍組織，推動運動蓬勃成長。", desc:"奧莉芙·貝登堡就任英國女童軍總領袖，為日後國際聯盟與世界總會建立奠定領導基礎。" },
+      { id:"wg06", theme:"world_guide", tag:"世界女童軍", year:1919, sort:1919.01, dateLabel:"1919 年", title:"成立女童軍國際協會", hint:"由奧莉芙主導成立，開始串連世界各國的女童軍團體。", desc:"為加強跨國女童軍合作與聯繫，國際協會（International Council）於戰後正式設立。" },
+      { id:"wg07", theme:"world_guide", tag:"世界女童軍", year:1920, sort:1920.01, dateLabel:"1920 年", title:"召開首屆女童軍國際會議", hint:"國際協會成立後的隔年，各國代表首次聚集舉行國際會議。", desc:"女童軍第一次國際會議開啟全球定期會商、交流政策與訓練方向的制度。" },
+      { id:"wg08", theme:"world_guide", tag:"世界女童軍", year:1924, sort:1924.01, dateLabel:"1924 年", title:"第一次女童軍國際大露營", hint:"於第三屆國際會議同期舉辦的全球首次女童軍大型國際營隊。", desc:"各國女童軍代表與成員於營隊中建立友誼，展現跨國姐妹情誼。" },
+      { id:"wg09", theme:"world_guide", tag:"世界女童軍", year:1928, sort:1928.05, dateLabel:"1928 年", title:"世界女童軍總會（WAGGGS）成立", hint:"第五屆國際會議由 26 國代表商議設立，總部設於英國倫敦。", desc:"WAGGGS 正式取代原國際協會並成立世界總局，致力協助全球女孩與青年婦女發揮潛力。" },
+      { id:"wg10", theme:"world_guide", tag:"世界女童軍", year:1930, sort:1930.01, dateLabel:"1930 年", title:"奧莉芙獲選世界女童軍總領袖", hint:"成為歷史上第一位、也是唯一一位 World Chief Guide。", desc:"奧莉芙·貝登堡勳爵夫人獲推舉為世界女童軍總領袖，一生奔走各國關懷全球女童軍大家庭。" },
+      { id:"wg11", theme:"world_guide", tag:"世界女童軍", year:1932, sort:1932.01, dateLabel:"1932 年", title:"瑞士世界中心「我們的雪麗」啟用", hint:"坐落阿爾卑斯山間的 Our Chalet，是全球最早設立的世界中心。", desc:"我們的雪麗（Our Chalet）提供各國女童軍進行戶外挑戰、文化交流與領導力訓練。" },
+      { id:"wg12", theme:"world_guide", tag:"世界女童軍", year:1957, sort:1957.01, dateLabel:"1957 年", title:"墨西哥「我們的卡巴尼亞」成立", hint:"位於美洲拉丁文化圈的 Our Cabana 成為第二座世界中心。", desc:"我們的卡巴尼亞（Our Cabana）於墨西哥成立，象徵 WAGGGS 跨洲交流的拓展。" },
+      { id:"wg13", theme:"world_guide", tag:"世界女童軍", year:1966, sort:1966.01, dateLabel:"1966 年", title:"印度世界中心「桑岡」成立", hint:"位於南亞的 Sangam 啟用，深耕亞太及全球女童軍社區行動。", desc:"桑岡（Sangam）是位於印度的世界中心，意為「相聚」，持續提供國際志工與文化體驗。" },
+      { id:"wg14", theme:"world_guide", tag:"世界女童軍", year:1977, sort:1977.06, dateLabel:"1977 年", title:"奧莉芙·貝登堡辭世", hint:"享壽 88 歲，骨灰被送往肯亞與貝登堡長眠相伴。", desc:"世界女童軍總領袖奧莉芙辭世，肯亞政府後來亦將貝登堡夫婦墓園列為國家名勝古蹟。" },
+      { id:"wg15", theme:"world_guide", tag:"世界女童軍", year:1991, sort:1991.01, dateLabel:"1991 年", title:"英國倫敦「和平之屋」成立", hint:"位於女童軍運動發源地倫敦的新世界中心 Pax Lodge 正式營運。", desc:"和平之屋（Pax Lodge）座落英國倫敦，成為全球女童軍造訪起源地與交流的重要據點。" },
+      { id:"wg16", theme:"world_guide", tag:"世界女童軍", year:2014, sort:2014.07, dateLabel:"2014 年", title:"推動「快樂做自己」與非洲新中心", hint:"與多芬合作身體自信課程；香港第 35 屆大會表決設立 Kusafiri。", desc:"Free Being Me 課程自此惠及逾百國青少年；同年香港世界會議通過在非洲設立第五個世界中心 Kusafiri（庫沙非力）。" },
+
+      // 主題 4：中華民國台灣女童軍 (18 張)
+      { id:"tg01", theme:"tw_guide", tag:"中華民國台灣女童軍", year:1919, sort:1919.01, dateLabel:"1919 年", title:"上海明智女校創立首團", hint:"由張維楨女士負責訓練與領導，開啟我國女童軍歷史。", desc:"我國第一個女童軍團於上海市明智女校（倉聖明智女校）成立，早期附屬於中國童子軍總會體系之下。" },
+      { id:"tg02", theme:"tw_guide", tag:"中華民國台灣女童軍", year:1952, sort:1952.01, dateLabel:"1952 年（部分文獻載 1953 年）", title:"成立中國女童軍組訓委員會", hint:"於臺北設立，由高梓女士擔任主任委員，積極籌設獨立總會。", desc:"總會官方沿革載明成立於 1952 年（另有教育百科／史料載為 1953 年），奠定獨立推展女童軍組訓的籌備基礎。" },
+      { id:"tg03", theme:"tw_guide", tag:"中華民國台灣女童軍", year:1958, sort:1958.0601, dateLabel:"1958 年 6 月 1 日", title:"女童軍總會於臺北正式成立", hint:"設立獨立的中國女童軍總會（後改中華民國女童軍總會）。", desc:"6 月 1 日正式成立總會並制定徽章、制服與考核規範，此日期後來也成為臺灣女童軍節。" },
+      { id:"tg04", theme:"tw_guide", tag:"中華民國台灣女童軍", year:1962, sort:1962.0701, dateLabel:"1962 年 7 月 1 日", title:"女童軍臺灣省分會成立", hint:"在各縣市推展地方會務前，率先設立省級女童軍組織。", desc:"女童軍臺灣省分會正式成立，後更名為臺灣省女童軍會，深化全島各地校園與社區女童軍網絡。" },
+      { id:"tg05", theme:"tw_guide", tag:"中華民國台灣女童軍", year:1963, sort:1963.01, dateLabel:"1963 年", title:"成為預備會員國並辦首次全露", hint:"出席丹麥第 18 屆世界會議取得預備會籍；新竹十八尖山首度全國露營。", desc:"高梓女士代表出席丹麥世界會議成為 WAGGGS 預備會員國；同年於新竹十八尖山舉辦第 1 次全國女童軍大露營。" },
+      { id:"tg06", theme:"tw_guide", tag:"中華民國台灣女童軍", year:1964, sort:1964.01, dateLabel:"1964 年", title:"幼女童軍第 1 團成立", hint:"世界總會派斯里蘭卡籍姬拉女士來臺協訓，設於臺北女師專附小。", desc:"在姬拉女士（Ms. Gilla）協助辦理幼女童軍服務員訓練後，於臺北女師專附小（今北市大附小）成立第 1 團。" },
+      { id:"tg07", theme:"tw_guide", tag:"中華民國台灣女童軍", year:1966, sort:1966.0601, dateLabel:"1966 年", title:"成為 WAGGGS 正式會員國", hint:"出席日本第 19 屆世界會議晉升正式會員，同年明訂 6 月 1 日女童軍節。", desc:"由王亞權女士代表出席日本世界會議通過成為正式會員國（Full Member），同年頒訂 6 月 1 日為中華民國女童軍節。" },
+      { id:"tg08", theme:"tw_guide", tag:"中華民國台灣女童軍", year:1967, sort:1967.0430, dateLabel:"1967 年 4 月 30 日", title:"第 1 次全國女童軍大檢閱", hint:"1,412 位女童軍齊聚臺北市立女師學院受檢；年底並成立臺北市分會。", desc:"全國女童軍首次大檢閱展現十年發展成果；同年 12 月成立臺北市分會（今臺北市女童軍會）。" },
+      { id:"tg09", theme:"tw_guide", tag:"中華民國台灣女童軍", year:1978, sort:1978.01, dateLabel:"1978 年", title:"第 2 次全國女童軍大露營", hint:"南台灣高雄縣澄清湖舉辦大型全國女童軍露營。", desc:"繼新竹十八尖山首次露營後，第 2 次全國女童軍大露營於高雄縣澄清湖舉行。" },
+      { id:"tg10", theme:"tw_guide", tag:"中華民國台灣女童軍", year:1989, sort:1989.01, dateLabel:"1989 年", title:"改制為四大女童軍級別", hint:"在幼女、女童軍、資深之外，正式新增「蘭姐女童軍」階段。", desc:"民國 78 年將原三類女童軍級別擴充調整為幼女童軍、女童軍、蘭姐女童軍與資深女童軍四大類別。" },
+      { id:"tg11", theme:"tw_guide", tag:"中華民國台灣女童軍", year:1994, sort:1994.01, dateLabel:"1994 年", title:"第 1 個蕙質女童軍團成立", hint:"臺北市國語日報社率先成立專為成人女性打造的蕙質團。", desc:"民國 83 年臺北市國語日報社成立全臺第 1 個蕙質女童軍團，拓展女性終身服務與學習。" },
+      { id:"tg12", theme:"tw_guide", tag:"中華民國台灣女童軍", year:1999, sort:1999.01, dateLabel:"1999 年", title:"英文會名納入 Taiwan", hint:"經世界女童軍總會建議調整對外英文會名，凸顯臺灣識別。", desc:"英文會名改為 National Girl Scouts Association of Taiwan，並於 2004 年再簡化為 Girl Scouts of Taiwan。" },
+      { id:"tg13", theme:"tw_guide", tag:"中華民國台灣女童軍", year:2003, sort:2003.01, dateLabel:"2003 年", title:"女童軍活動中心大樓落成", hint:"總會正式遷入臺北市建國北路一段現址辦公與辦訓。", desc:"中華民國女童軍活動中心大樓落成啟用，成為全臺女童軍行政、訓練與文物服務中心。" },
+      { id:"tg14", theme:"tw_guide", tag:"中華民國台灣女童軍", year:2006, sort:2006.01, dateLabel:"2006 年", title:"更名「中華民國台灣女童軍總會」", hint:"中文會名配合英文名更新，同年推展小小女童軍與聯合百年大露營。", desc:"第 19 屆會員大會通過更名為「中華民國台灣女童軍總會」，開始推展小小女童軍（5～7 歲），並與童軍合辦走馬瀨百年大露營。" },
+      { id:"tg15", theme:"tw_guide", tag:"中華民國台灣女童軍", year:2010, sort:2010.0601, dateLabel:"2010 年 6 月 1 日", title:"發行世界女童軍百年紀念郵票", hint:"適逢女童軍運動一世紀，中華郵政於女童軍節發行紀念郵票。", desc:"全國舉辦世界女童軍 100 週年系列慶祝活動，中華郵政同步於 6 月 1 日發行紀念郵票。" },
+      { id:"tg16", theme:"tw_guide", tag:"中華民國台灣女童軍", year:2011, sort:2011.01, dateLabel:"2011 年", title:"臺中成功嶺舉辦第 7 次全國大露營", hint:"適逢建國百年，全國女童軍齊聚臺中成功嶺營地。", desc:"第 7 次全國女童軍大露營在臺中市成功嶺舉行，促進各縣市女童軍交流。" },
+      { id:"tg17", theme:"tw_guide", tag:"中華民國台灣女童軍", year:2015, sort:2015.01, dateLabel:"2015 年", title:"新北龍門第 8 次全國大露營", hint:"重返東北角龍門營地舉辦大型全國女童軍露營。", desc:"第 8 次全國女童軍大露營於新北市龍門營地順利舉行。" },
+      { id:"tg18", theme:"tw_guide", tag:"中華民國台灣女童軍", year:2016, sort:2016.01, dateLabel:"2016 年", title:"六階段進程與新制服全面施行", hint:"女童軍進程制度革新並換穿全新設計制服。", desc:"民國 105 年起正式實施女童軍六階段進程制度，同時全面更新女童軍制服。" }
+    ];
+
+    // 中華民國童軍（rc01..rc20）共 20 張，四大主題合計 70 張
+    // 讓所有主題計數動態從 CARDS 計算，絕不寫死錯誤數字！
+    const CARD_MAP = Object.fromEntries(CARDS.map(c => [c.id, c]));
+
+    // =========================================================================
+    // 工具函式
+    // =========================================================================
+    const $ = id => document.getElementById(id);
+    const esc = s => String(s ?? "").replace(/[&<>"']/g, m => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[m]));
+    const toArr = v => Array.isArray(v) ? v.filter(Boolean) : (v && typeof v === "object" ? Object.values(v).filter(Boolean) : []);
+    const shuffle = arr => {
+      const a = arr.slice();
       for (let i = a.length - 1; i > 0; i--) {
         const j = Math.floor(Math.random() * (i + 1));
         [a[i], a[j]] = [a[j], a[i]];
       }
       return a;
+    };
+    const deckByTheme = theme => (theme === "all" ? CARDS : CARDS.filter(c => c.theme === theme)).map(c => c.id);
+    const sortByTimeline = ids => ids.filter(id => CARD_MAP[id]).slice().sort((a, b) => CARD_MAP[a].sort - CARD_MAP[b].sort);
+    const fmtSec = ms => ms > 0 ? (ms / 1000).toFixed(1) + " 秒" : "—";
+
+    function showBanner(msg, type = "") {
+      const b = $("global-banner");
+      if (!msg) { b.classList.add("hidden"); return; }
+      b.className = "banner" + (type ? " " + type : "");
+      b.textContent = msg;
+      b.classList.remove("hidden");
     }
-    function getJoinUrl(code) {
-      return `${location.origin}${location.pathname}?room=${encodeURIComponent(code)}`;
+
+    function showView(name) {
+      ["home", "join", "solo", "team", "teacher"].forEach(v => {
+        $("view-" + v).classList.toggle("hidden", v !== name);
+      });
+      window.scrollTo({ top: 0, behavior: "smooth" });
     }
-    function updateQrDisplay(code) {
-      if (!code) return;
-      const url = getJoinUrl(code);
-      $("hostJoinUrlText").textContent = url;
-      $("qrModalCode").textContent = code;
-      $("qrModalUrl").textContent = url;
+
+    function judgePlacement(timelineIds, newCardId, insertIdx) {
+      const y = CARD_MAP[newCardId].year;
+      const leftId = insertIdx > 0 ? timelineIds[insertIdx - 1] : null;
+      const rightId = insertIdx < timelineIds.length ? timelineIds[insertIdx] : null;
+      const okLeft = !leftId || CARD_MAP[leftId].year <= y;
+      const okRight = !rightId || y <= CARD_MAP[rightId].year;
+      return okLeft && okRight;
+    }
+
+    function correctGapHint(timelineIds, newCardId) {
+      const sorted = sortByTimeline(timelineIds);
+      const y = CARD_MAP[newCardId].year;
+      let idx = sorted.findIndex(id => CARD_MAP[id].year > y);
+      if (idx === -1) idx = sorted.length;
+      if (idx === 0) return `應放在「${CARD_MAP[sorted[0]].title}（${CARD_MAP[sorted[0]].year}）」之前`;
+      if (idx === sorted.length) return `應放在「${CARD_MAP[sorted[sorted.length - 1]].title}（${CARD_MAP[sorted[sorted.length - 1]].year}）」之後`;
+      return `應放在「${CARD_MAP[sorted[idx - 1]].title}（${CARD_MAP[sorted[idx - 1]].year}）」與「${CARD_MAP[sorted[idx]].title}（${CARD_MAP[sorted[idx]].year}）」之間`;
+    }
+
+    // =========================================================================
+    // Firebase 連線與狀態
+    // =========================================================================
+    let db = null;
+    const roomsData = { T1: null, T2: null, T3: null, T4: null };
+    const state = {
+      joinRoomId: null,
+      joinSquad: 0,
+      activeRoomId: null,
+      activePlayerId: null,
+      soloPendingNext: false,
+      soloLastInserted: null,
+      soloInlineBoardOpen: false,
+      teamSelectedCard: null,
+      busy: false,
+      teacherUnlocked: sessionStorage.getItem("stl_teacher") === "1"
+    };
+
+    function initFirebase() {
+      const placeholder = !FIREBASE_CONFIG.apiKey || FIREBASE_CONFIG.apiKey.includes("PASTE_YOUR_");
+      if (placeholder) {
+        showBanner("⚠️ 尚未填入 Firebase 設定！請先打開 index.html，將原本檔案的 FIREBASE_CONFIG 貼上並重新整理。", "err");
+        return false;
+      }
       try {
-        const svg = makeQrSvg(url);
-        $("hostQrBox").innerHTML = svg;
-        $("qrModalSvg").innerHTML = svg;
-      } catch (err) {
-        const msg = `<div class="muted" style="font-size:0.8rem; text-align:center;">無法產生 QR（${esc(err.message)}），請改用複製連結。</div>`;
-        $("hostQrBox").innerHTML = msg;
-        $("qrModalSvg").innerHTML = msg;
-        addLog(`QR 產生失敗：${err.message}`, "warn");
+        if (!firebase.apps.length) firebase.initializeApp(FIREBASE_CONFIG);
+        db = firebase.database();
+        ROOM_IDS.forEach(rid => {
+          db.ref(`rooms/${rid}`).on("value", snap => {
+            roomsData[rid] = snap.val();
+            onRoomUpdate(rid);
+          }, err => {
+            showBanner(`Firebase 讀取 ${rid} 失敗：${err.message}（請確認已發佈 database.rules.json）`, "err");
+          });
+        });
+        return true;
+      } catch (e) {
+        showBanner("Firebase 初始化失敗：" + e.message, "err");
+        return false;
       }
     }
-    function openQrModal() {
-      if (!roomCode) return;
-      updateQrDisplay(roomCode);
-      $("qrModal").classList.remove("hidden");
+
+    function getRoomConfig(rid) {
+      const raw = roomsData[rid]?.config || {};
+      const def = DEFAULT_ROOM_CONFIG[rid];
+      return {
+        mode: raw.mode === "team" ? "team" : (raw.mode === "solo" ? "solo" : def.mode),
+        theme: THEMES[raw.theme] ? raw.theme : def.theme,
+        title: raw.title || def.title,
+        handSize: Number(raw.handSize) || def.handSize,
+        soloCount: Number(raw.soloCount) || def.soloCount,
+        updatedAt: Number(raw.updatedAt) || 0
+      };
     }
-    function closeQrModal() {
-      $("qrModal").classList.add("hidden");
+
+    function onRoomUpdate(rid) {
+      renderHomeTables();
+      if (!$("view-teacher").classList.contains("hidden")) renderTeacherRooms();
+      if (!$("view-teacher").classList.contains("hidden") && !$("t-tab-scores").classList.contains("hidden")) renderTeacherScores();
+      if (state.joinRoomId === rid && !$("view-join").classList.contains("hidden")) renderJoinMeta(rid);
+      if (state.activeRoomId === rid) {
+        if (!$("view-solo").classList.contains("hidden")) renderSoloView();
+        if (!$("view-team").classList.contains("hidden")) renderTeamView();
+      }
     }
-    function showAlert(msg, type = "bad") {
-      const el = $("globalAlert");
-      el.className = `alert alert-${type}`;
-      el.textContent = msg;
-      el.classList.remove("hidden");
-    }
-    function clearAlert() {
-      $("globalAlert").classList.add("hidden");
-    }
-    function addLog(msg, level = "info") {
-      const time = new Date().toLocaleTimeString("zh-Hant", { hour12: false });
-      hostLogs.unshift({ time, msg, level });
-      if (hostLogs.length > 80) hostLogs.pop();
-      renderLogs();
-    }
-    function renderLogs() {
-      const box = $("hostLogBox");
-      if (!box) return;
-      box.innerHTML = hostLogs.map((l) => {
-        const cls = l.level === "err" ? "log-err" : l.level === "ok" ? "log-ok" : l.level === "warn" ? "log-warn" : "";
-        return `<div class="${cls}">[${esc(l.time)}] ${esc(l.msg)}</div>`;
+
+    // =========================================================================
+    // 首頁渲染
+    // =========================================================================
+    function renderHomeTables() {
+      const wrap = $("home-tables");
+      wrap.innerHTML = ROOM_IDS.map(rid => {
+        const cfg = getRoomConfig(rid);
+        const game = roomsData[rid]?.game || {};
+        const pCount = Object.keys(roomsData[rid]?.players || {}).length;
+        const stLabel = game.status === "playing" ? "進行中" : (game.status === "ended" ? "已結算" : "等待加入");
+        const stCls = game.status === "playing" ? "ok" : (game.status === "ended" ? "err" : "");
+        return `
+          <div class="table-tile" onclick="openJoin('${rid}')">
+            <div style="display:flex;justify-content:space-between;align-items:center">
+              <strong style="font-size:1.15rem;color:var(--pine)">${rid}</strong>
+              <span class="pill ${stCls}">${stLabel}</span>
+            </div>
+            <div style="font-weight:800;font-size:1.02rem">${esc(cfg.title)}</div>
+            <div class="tiny">主題：${esc(THEMES[cfg.theme].label)}</div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:auto">
+              <span class="pill amber">${cfg.mode === "solo" ? "🎯 個人賽" : "🤝 小隊賽"}</span>
+              <span class="pill">已加入 ${pCount}</span>
+            </div>
+          </div>
+        `;
       }).join("");
     }
-    function statusLabel(st) {
-      return ({
-        lobby: "等待中",
-        playing: "進行中",
-        paused: "已暫停",
-        revealing: "揭曉答案",
-        tiebreaker: "加牌決勝輪",
-        finished: "已結束"
-      })[st] || st || "—";
-    }
-    function clearSubs() {
-      unsubs.forEach((u) => { try { u(); } catch (_) {} });
-      unsubs = [];
-    }
-    function subscribe(path, cb, onErr) {
-      const r = ref(db, path);
-      const unsub = onValue(r, cb, (err) => {
-        const msg = `${path} 讀取失敗：${err.code || err.message}`;
-        addLog(msg, "err");
-        if (onErr) onErr(err);
-      });
-      unsubs.push(unsub);
-    }
-    function switchView(nextMode) {
-      mode = nextMode;
-      $("viewLanding").classList.toggle("hidden", mode !== "landing");
-      $("viewHost").classList.toggle("hidden", mode !== "host");
-      $("viewStudent").classList.toggle("hidden", mode !== "student");
-      $("btnSwitchHome").classList.toggle("hidden", mode === "landing");
-      if (mode !== "host") closeQrModal();
-      if (mode === "landing") refreshResumeBoxes();
+
+    // =========================================================================
+    // 加入表單
+    // =========================================================================
+    window.openJoin = function(rid) {
+      if (!ROOM_IDS.includes(rid)) return;
+      state.joinRoomId = rid;
+      state.joinSquad = 0;
+      $("join-error").classList.add("hidden");
+      $("join-seat").value = "";
+      $("join-name").value = "";
+      $("join-team-name").value = "";
+      document.querySelectorAll("#join-squad-picker .squad-btn").forEach(b => b.classList.remove("active"));
+      renderJoinMeta(rid);
+      showView("join");
+    };
+
+    function renderJoinMeta(rid) {
+      const cfg = getRoomConfig(rid);
+      $("join-title").textContent = `加入 ${rid}｜${cfg.title}`;
+      $("join-mode-pill").textContent = cfg.mode === "solo" ? "🎯 個人賽（同步計入小隊總分）" : "🤝 小隊賽（回合制）";
+      $("join-theme-desc").textContent = `主題：${THEMES[cfg.theme].label} — ${THEMES[cfg.theme].desc}`;
+      $("join-solo-fields").classList.toggle("hidden", cfg.mode !== "solo");
+      $("join-team-fields").classList.toggle("hidden", cfg.mode !== "team");
     }
 
-    // Color Picker
-    function renderColorPicker() {
-      $("colorPicker").innerHTML = BADGE_COLORS.map((c) => `
-        <button type="button" class="color-swatch ${c === selectedColor ? "selected" : ""}" style="background:${c};" data-color="${c}" aria-label="${c}"></button>
+    document.querySelectorAll("#join-squad-picker .squad-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        state.joinSquad = Number(btn.dataset.sq);
+        document.querySelectorAll("#join-squad-picker .squad-btn").forEach(b => b.classList.toggle("active", Number(b.dataset.sq) === state.joinSquad));
+      });
+    });
+
+    $("btn-cancel-join").addEventListener("click", () => showView("home"));
+
+    $("btn-do-join").addEventListener("click", async () => {
+      if (!db) { showBanner("請先設定 FIREBASE_CONFIG。", "err"); return; }
+      const rid = state.joinRoomId;
+      const cfg = getRoomConfig(rid);
+      const errBox = $("join-error");
+      errBox.classList.add("hidden");
+
+      if (state.joinSquad < 1 || state.joinSquad > 4) {
+        errBox.textContent = "請先點選所屬小隊（第 1～4 小隊）。";
+        errBox.classList.remove("hidden");
+        return;
+      }
+
+      const existingGame = roomsData[rid]?.game || {};
+      let pid, displayName, seatNo;
+
+      if (cfg.mode === "solo") {
+        seatNo = parseInt($("join-seat").value, 10);
+        const rawName = $("join-name").value.trim().slice(0, 16);
+        if (!Number.isInteger(seatNo) || seatNo < 1 || seatNo > 60) {
+          errBox.textContent = "請輸入正確座號（1～60 的整數）。";
+          errBox.classList.remove("hidden");
+          return;
+        }
+        if (!rawName) {
+          errBox.textContent = "請輸入姓名或暱稱。";
+          errBox.classList.remove("hidden");
+          return;
+        }
+        pid = `s${state.joinSquad}_n${seatNo}`;
+        displayName = rawName;
+      } else {
+        seatNo = 0;
+        pid = `team_${state.joinSquad}`;
+        displayName = $("join-team-name").value.trim().slice(0, 16) || `第 ${state.joinSquad} 小隊`;
+      }
+
+      const existPlayer = roomsData[rid]?.players?.[pid];
+      if (existPlayer) {
+        if (!confirm(`偵測到「第 ${state.joinSquad} 小隊 ${cfg.mode === "solo" ? seatNo + " 號 " : ""}${existPlayer.name}」已在場中。\n按「確定」接續原本進度，按「取消」重新選擇。`)) {
+          return;
+        }
+        state.activeRoomId = rid;
+        state.activePlayerId = pid;
+        state.soloPendingNext = false;
+        state.soloLastInserted = null;
+        await db.ref(`rooms/${rid}/players/${pid}/lastSeen`).set(Date.now());
+      } else {
+        if (cfg.mode === "team" && existingGame.status === "playing") {
+          errBox.textContent = "本桌小隊賽已開打，請請老師協助重置或加入其他桌。";
+          errBox.classList.remove("hidden");
+          return;
+        }
+        const now = Date.now();
+        // 若房間尚未初始化 config，先寫入預設 config
+        if (!roomsData[rid]?.config) {
+          await db.ref(`rooms/${rid}/config`).set({ ...cfg, updatedAt: now });
+        }
+        const initPlayer = {
+          id: pid,
+          name: displayName,
+          seatNo,
+          squad: state.joinSquad,
+          score: 0,
+          correct: 0,
+          wrong: 0,
+          streak: 0,
+          soloIndex: 0,
+          finished: false,
+          finishMs: 0,
+          joinedAt: now,
+          lastSeen: now
+        };
+        if (cfg.mode === "solo" && existingGame.soloAnchor) {
+          initPlayer.soloTimeline = [existingGame.soloAnchor];
+        }
+        await db.ref(`rooms/${rid}/players/${pid}`).set(initPlayer);
+        state.activeRoomId = rid;
+        state.activePlayerId = pid;
+        state.soloPendingNext = false;
+        state.soloLastInserted = null;
+      }
+
+      if (cfg.mode === "solo") {
+        showView("solo");
+        renderSoloView();
+      } else {
+        showView("team");
+        renderTeamView();
+      }
+    });
+
+    // =========================================================================
+    // 排行榜共用渲染（個人＋小隊總分）
+    // =========================================================================
+    function buildSquadStats(players) {
+      const stats = [1, 2, 3, 4].map(sq => ({ squad: sq, score: 0, correct: 0, wrong: 0, count: 0 }));
+      players.forEach(p => {
+        const s = stats[p.squad - 1];
+        if (!s) return;
+        s.score += Number(p.score) || 0;
+        s.correct += Number(p.correct) || 0;
+        s.wrong += Number(p.wrong) || 0;
+        s.count += 1;
+      });
+      stats.forEach(s => {
+        const tot = s.correct + s.wrong;
+        s.avg = s.count > 0 ? (s.score / s.count).toFixed(1) : "0.0";
+        s.acc = tot > 0 ? Math.round((s.correct / tot) * 100) + "%" : "—";
+      });
+      return stats.sort((a, b) => b.score - a.score || b.correct - a.correct);
+    }
+
+    function renderSquadBarsHtml(stats) {
+      const max = Math.max(10, ...stats.map(s => s.score));
+      return stats.map((s, i) => `
+        <div class="bar-row">
+          <div class="bar-label">${i === 0 && s.score > 0 ? "🥇 " : ""}第 ${s.squad} 小隊</div>
+          <div class="bar-track"><div class="bar-fill" style="width:${Math.max(0, Math.round((s.score / max) * 100))}%;background:${SQUAD_COLORS[s.squad]}"></div></div>
+          <div class="bar-val">${s.score} 分｜均 ${s.avg}（${s.count}人）</div>
+        </div>
       `).join("");
-      $("colorPicker").querySelectorAll(".color-swatch").forEach((btn) => {
-        btn.addEventListener("click", () => {
-          selectedColor = btn.dataset.color;
-          renderColorPicker();
-        });
-      });
-    }
-    renderColorPicker();
-
-    // URL ?room=XXXXXX auto fill & student UX focus
-    const params = new URLSearchParams(location.search);
-    const urlRoom = (params.get("room") || "").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6);
-    if (urlRoom) {
-      $("joinCodeInput").value = urlRoom;
-      $("qrAutoFillHint").innerHTML = `✅ 已透過 QR Code 自動帶入房號 <strong>${esc(urlRoom)}</strong>，請輸入小隊名稱並選擇顏色後加入！`;
-      $("qrAutoFillHint").classList.remove("hidden");
-      $("studentJoinCard").classList.add("join-focus");
-      setTimeout(() => {
-        $("studentJoinCard").scrollIntoView({ behavior: "smooth", block: "start" });
-        $("joinNameInput").focus({ preventScroll: true });
-      }, 150);
     }
 
-    function refreshResumeBoxes() {
-      const savedHost = localStorage.getItem("stl_host_room");
-      if (savedHost && /^[A-HJ-NP-Z2-9]{6}$/.test(savedHost)) {
-        $("resumeHostCode").textContent = savedHost;
-        $("resumeHostBox").classList.remove("hidden");
-      } else {
-        $("resumeHostBox").classList.add("hidden");
-      }
-      const savedTeamRaw = localStorage.getItem("stl_last_team");
-      if (savedTeamRaw) {
-        try {
-          const obj = JSON.parse(savedTeamRaw);
-          if (obj.roomCode && obj.teamId) {
-            $("resumeTeamLabel").textContent = `${obj.roomCode}（${obj.teamName || obj.teamId}）`;
-            $("resumeTeamBox").classList.remove("hidden");
-            return;
-          }
-        } catch (_) {}
-      }
-      $("resumeTeamBox").classList.add("hidden");
-    }
-
-    // Firebase Info Listeners
-    onValue(ref(db, ".info/serverTimeOffset"), (snap) => {
-      serverTimeOffset = snap.val() || 0;
-    });
-    onValue(ref(db, ".info/connected"), (snap) => {
-      isConnected = !!snap.val();
-      updateConnBadge();
-      if (isConnected && mode === "student" && roomCode && myTeamId && myUid) {
-        registerPresence(roomCode, myTeamId);
-      }
-    });
-    function updateConnBadge() {
-      const dot = $("connDot");
-      const txt = $("connText");
-      if (!myUid) {
-        dot.className = "dot warn";
-        txt.textContent = isConnected ? "登入匿名身分中…" : "連線中…";
-      } else if (isConnected) {
-        dot.className = "dot ok";
-        txt.textContent = "已連線";
-      } else {
-        dot.className = "dot bad";
-        txt.textContent = "已斷線重連中";
-      }
-    }
-
-    // Anonymous Auth
-    onAuthStateChanged(auth, (user) => {
-      if (user) {
-        myUid = user.uid;
-        $("uidPill").textContent = `UID: ${myUid.slice(0, 8)}…`;
-        $("uidPill").classList.remove("hidden");
-        $("btnCreateRoom").disabled = false;
-        $("btnJoinRoom").disabled = false;
-        updateConnBadge();
-        refreshResumeBoxes();
-      }
-    });
-    signInAnonymously(auth).catch((err) => {
-      showAlert(`匿名登入失敗（${err.code || err.message}）。請確認已啟用 Authentication → Anonymous，且目前網域在「授權網域」清單內。`, "bad");
-      $("connDot").className = "dot bad";
-      $("connText").textContent = "登入失敗";
-    });
-
-    function registerPresence(code, teamId) {
-      const teamRef = ref(db, `rooms/${code}/teams/${teamId}`);
-      onDisconnect(teamRef).update({
-        online: false,
-        lastSeen: serverTimestamp()
-      }).catch((e) => console.warn("onDisconnect error:", e));
-      update(teamRef, {
-        online: true,
-        lastSeen: serverTimestamp()
-      }).catch((e) => console.warn("presence update error:", e));
-    }
-
-    // === HOST LOGIC ===
-    async function createRoom() {
-      clearAlert();
-      if (!myUid) return;
-      const code = genRoomCode();
-      const deckPublic = {};
-      const deckCards = {};
-      const allIds = [];
-      for (const c of SAMPLE_CARDS) {
-        allIds.push(c.id);
-        // 嚴格遵守 deckPublic 規則：絕不放 year / fact / displayDate / monthSort
-        deckPublic[c.id] = {
-          id: c.id,
-          title: c.title,
-          category: c.category,
-          icon: c.icon,
-          hint: c.hint
-        };
-        deckCards[c.id] = { ...c };
-      }
-
-      try {
-        await set(ref(db, `rooms/${code}`), {
-          meta: {
-            hostUid: myUid,
-            status: "lobby",
-            locked: false,
-            createdAt: serverTimestamp(),
-            expiresAt: serverNow() + 7 * 24 * 60 * 60 * 1000
-          },
-          deckPublic,
-          deckState: {
-            cards: deckCards,
-            allCardIds: allIds,
-            drawPile: [],
-            discardPile: []
-          }
-        });
-        localStorage.setItem("stl_host_room", code);
-        addLog(`已建立房間 ${code}（hostUid=${myUid.slice(0, 8)}…）`, "ok");
-        enterHost(code);
-      } catch (err) {
-        showAlert(`建立房間失敗：${err.code || err.message}。請確認 Firebase RTDB 安全性規則已發佈。`, "bad");
-      }
-    }
-
-    async function resumeHost(code) {
-      clearAlert();
-      try {
-        const metaSnap = await get(ref(db, `rooms/${code}/meta`));
-        if (!metaSnap.exists()) {
-          showAlert(`找不到房間 ${code}（可能已被清除）。`, "warn");
-          localStorage.removeItem("stl_host_room");
-          refreshResumeBoxes();
-          return;
-        }
-        const meta = metaSnap.val();
-        if (meta.hostUid !== myUid) {
-          showAlert(`本裝置目前 UID 與房間 ${code} 的建立者不同，無法接管。請改建新房間。`, "bad");
-          return;
-        }
-        addLog(`已接回房間 ${code}`, "ok");
-        enterHost(code);
-      } catch (err) {
-        showAlert(`讀取房間失敗：${err.code || err.message}`, "bad");
-      }
-    }
-
-    function enterHost(code) {
-      clearSubs();
-      roomCode = code;
-      processedTurnKeys = new Set();
-      roomData = { meta: null, teams: {}, timeline: [], turn: null, lastResult: null, deckPublic: {}, deckState: null, submissions: {} };
-      $("hostRoomCode").textContent = code;
-      updateQrDisplay(code);
-      switchView("host");
-
-      // 依規則逐節點訂閱（根節點 rooms/$roomCode 無 .read，必須分開訂閱）
-      subscribe(`rooms/${code}/meta`, (s) => { roomData.meta = s.val(); renderHost(); });
-      subscribe(`rooms/${code}/teams`, (s) => { roomData.teams = s.val() || {}; renderHost(); });
-      subscribe(`rooms/${code}/timeline`, (s) => { roomData.timeline = toArray(s.val()); renderHost(); });
-      subscribe(`rooms/${code}/turn`, (s) => { roomData.turn = s.val(); renderHost(); maybeJudgeSubmission(); });
-      subscribe(`rooms/${code}/lastResult`, (s) => { roomData.lastResult = s.val(); renderHost(); });
-      subscribe(`rooms/${code}/deckPublic`, (s) => { roomData.deckPublic = s.val() || {}; });
-      subscribe(`rooms/${code}/deckState`, (s) => { roomData.deckState = s.val(); renderHost(); maybeJudgeSubmission(); });
-      subscribe(`rooms/${code}/submissions`, (s) => {
-        roomData.submissions = s.val() || {};
-        maybeJudgeSubmission();
-      });
-      startTimerLoop();
-    }
-
-    async function runRulesSelfTest() {
-      const sum = $("selfTestSummary");
-      sum.textContent = "正在執行安全性規則自檢…";
-      let passed = 0;
-      let total = 3;
-      try {
-        const dp = (await get(ref(db, `rooms/${roomCode}/deckPublic`))).val() || {};
-        const leakKeys = ["year", "fact", "displayDate", "monthSort"];
-        let leaked = false;
-        for (const id of Object.keys(dp)) {
-          for (const k of leakKeys) {
-            if (dp[id] && k in dp[id]) leaked = true;
-          }
-        }
-        if (!leaked && Object.keys(dp).length > 0) {
-          addLog("[自檢 1/3 通過] deckPublic 正常可讀，且無任何 year/fact/displayDate/monthSort 洩漏。", "ok");
-          passed++;
-        } else {
-          addLog("[自檢 1/3 警告] deckPublic 為空或含有敏感欄位！", "err");
-        }
-      } catch (e) {
-        addLog(`[自檢 1/3 失敗] ${e.code || e.message}`, "err");
-      }
-
-      try {
-        await set(ref(db, `rooms/${roomCode}/deckPublic/_probe/year`), 1999);
-        addLog("[自檢 2/3 失敗] 危險！竟然允許寫入 deckPublic/_probe/year，請檢查規則是否發佈！", "err");
-        await remove(ref(db, `rooms/${roomCode}/deckPublic/_probe`)).catch(() => {});
-      } catch (e) {
-        if (String(e.code || e.message).toLowerCase().includes("permission")) {
-          addLog("[自檢 2/3 通過] 規則正確擋下 deckPublic/_probe/year 寫入（PERMISSION_DENIED）。", "ok");
-          passed++;
-        } else {
-          addLog(`[自檢 2/3 異常] ${e.code || e.message}`, "warn");
-        }
-      }
-
-      try {
-        const m = (await get(ref(db, `rooms/${roomCode}/meta`))).val();
-        if (m && m.hostUid === myUid && m.expiresAt > m.createdAt) {
-          addLog(`[自檢 3/3 通過] meta 欄位齊全、hostUid 吻合、expiresAt > createdAt。`, "ok");
-          passed++;
-        } else {
-          addLog("[自檢 3/3 警告] meta 結構不符合預期。", "warn");
-        }
-      } catch (e) {
-        addLog(`[自檢 3/3 失敗] ${e.code || e.message}`, "err");
-      }
-
-      sum.innerHTML = passed === total
-        ? `<span style="color:var(--ok); font-weight:800;">✅ 全部通過（${passed}/${total}）— 規則運作正常！</span>`
-        : `<span style="color:var(--bad); font-weight:800;">⚠️ 通過 ${passed}/${total}，請查看下方日誌。</span>`;
-    }
-
-    async function startGame() {
-      clearAlert();
-      const teamIds = Object.keys(roomData.teams || {});
-      if (teamIds.length === 0) {
-        showAlert("請至少有一支小隊加入再開始遊戲。", "warn");
-        return;
-      }
-      if (!roomData.deckState?.cards) {
-        showAlert("牌庫尚未載入完成，請稍候一秒再試。", "warn");
-        return;
-      }
-
-      const desiredHand = parseInt($("optHandSize").value, 10) || 3;
-      const timerSec = parseInt($("optTimer").value, 10) || 0;
-      const allIds = shuffle(Object.keys(roomData.deckState.cards));
-      const maxPerTeam = Math.max(1, Math.floor((allIds.length - 1) / teamIds.length));
-      const handSize = Math.min(desiredHand, maxPerTeam);
-      if (handSize < desiredHand) {
-        addLog(`牌數上限提醒：範例牌庫共 ${allIds.length} 張，起始手牌自動調整為每隊 ${handSize} 張。`, "warn");
-      }
-
-      const anchorId = allIds.pop();
-      const anchorCard = {
-        ...roomData.deckState.cards[anchorId],
-        placedByTeamId: "system",
-        placedByTeamName: "起始牌"
-      };
-
-      const order = shuffle(teamIds);
-      const updates = {
-        "meta/status": "playing",
-        "meta/locked": true,
-        "deckState/discardPile": [],
-        timeline: [anchorCard],
-        lastResult: null,
-        submissions: null
-      };
-
-      for (const tid of order) {
-        const hand = allIds.splice(0, handSize);
-        updates[`teams/${tid}/hand`] = hand;
-        updates[`teams/${tid}/score`] = 0;
-        updates[`teams/${tid}/streak`] = 0;
-        updates[`teams/${tid}/correctCount`] = 0;
-        updates[`teams/${tid}/wrongCount`] = 0;
-      }
-      updates["deckState/drawPile"] = allIds;
-
-      const turnObj = {
-        turnNonce: 1,
-        turnKey: "1",
-        activeTeamId: order[0],
-        phase: "awaiting_play",
-        order,
-        orderIndex: 0,
-        round: 1,
-        prevStatus: "playing",
-        timerSec,
-        tiebreakerTeams: null,
-        deadlineAt: timerSec > 0 ? serverNow() + timerSec * 1000 : null
-      };
-      updates.turn = turnObj;
-      processedTurnKeys = new Set();
-
-      try {
-        await update(ref(db, `rooms/${roomCode}`), updates);
-        closeQrModal();
-        addLog(`遊戲開始！起始牌「${anchorCard.title} (${anchorCard.year})」，每隊 ${handSize} 張，共 ${order.length} 隊。`, "ok");
-      } catch (err) {
-        showAlert(`開局寫入失敗：${err.code || err.message}`, "bad");
-        addLog(`開局失敗：${err.code || err.message}`, "err");
-      }
-    }
-
-    async function maybeJudgeSubmission() {
-      if (mode !== "host" || !roomData.meta || !roomData.turn || !roomData.deckState) return;
-      const st = roomData.meta.status;
-      if (st !== "playing" && st !== "tiebreaker") return;
-      if (roomData.turn.phase !== "awaiting_play") return;
-
-      const tk = roomData.turn.turnKey;
-      if (!tk || processedTurnKeys.has(tk)) return;
-      const sub = roomData.submissions?.[tk];
-      if (!sub) return;
-
-      processedTurnKeys.add(tk);
-      const teamId = roomData.turn.activeTeamId;
-      const team = roomData.teams?.[teamId];
-      const hand = getTeamHand(team);
-      const card = roomData.deckState.cards?.[sub.cardId];
-      const tl = [...roomData.timeline];
-
-      if (
-        sub.teamId !== teamId ||
-        !card ||
-        !hand.includes(sub.cardId) ||
-        !Number.isInteger(sub.gapIndex) ||
-        sub.gapIndex < 0 ||
-        sub.gapIndex > tl.length
-      ) {
-        addLog(`[警告] 回合 #${tk} 收到異常提交（cardId=${sub.cardId}, gap=${sub.gapIndex}），已攔截！`, "err");
-        await update(ref(db, `rooms/${roomCode}`), {
-          "meta/status": "revealing",
-          "turn/phase": "revealed",
-          "turn/prevStatus": st,
-          lastResult: {
-            turnKey: tk,
-            turnNonce: roomData.turn.turnNonce,
-            teamId,
-            teamName: team?.name || teamId,
-            teamColor: team?.badgeColor || "#1E4D3B",
-            invalid: true,
-            correct: false,
-            prevStatus: st,
-            resolvedAt: serverTimestamp()
-          }
-        }).catch((e) => addLog(`寫入異常結果失敗：${e.message}`, "err"));
-        return;
-      }
-
-      const left = sub.gapIndex > 0 ? tl[sub.gapIndex - 1] : null;
-      const right = sub.gapIndex < tl.length ? tl[sub.gapIndex] : null;
-      // 同年份雙向判定：>= 左鄰年份 且 <= 右鄰年份
-      const correct = (!left || card.year >= left.year) && (!right || card.year <= right.year);
-      const sameYearHit = correct && ((left && card.year === left.year) || (right && card.year === right.year));
-
-      const newHand = hand.filter((id) => id !== sub.cardId);
-      const drawPile = toArray(roomData.deckState.drawPile);
-      const discardPile = toArray(roomData.deckState.discardPile);
-      let drewReplacement = false;
-
-      const updates = {
-        "meta/status": "revealing",
-        "turn/phase": "revealed",
-        "turn/prevStatus": st,
-        "turn/deadlineAt": null
-      };
-
-      if (correct) {
-        const revealedCard = {
-          ...card,
-          placedByTeamId: teamId,
-          placedByTeamName: team?.name || teamId
-        };
-        tl.splice(sub.gapIndex, 0, revealedCard);
-        tl.sort((a, b) => (a.year - b.year) || ((a.monthSort || 0) - (b.monthSort || 0)));
-        updates.timeline = tl;
-        updates[`teams/${teamId}/hand`] = newHand.length > 0 ? newHand : null;
-        updates[`teams/${teamId}/score`] = (team?.score || 0) + 1;
-        updates[`teams/${teamId}/streak`] = (team?.streak || 0) + 1;
-        updates[`teams/${teamId}/correctCount`] = (team?.correctCount || 0) + 1;
-        addLog(`回合 #${tk}：【${team?.name}】答對《${card.title}》(${card.year})${sameYearHit ? " [同年份雙向判定]" : ""}`, "ok");
-      } else {
-        discardPile.push(sub.cardId);
-        if (drawPile.length > 0) {
-          const nextId = drawPile.pop();
-          newHand.push(nextId);
-          drewReplacement = true;
-        }
-        updates["deckState/drawPile"] = drawPile;
-        updates["deckState/discardPile"] = discardPile;
-        updates[`teams/${teamId}/hand`] = newHand.length > 0 ? newHand : null;
-        updates[`teams/${teamId}/streak`] = 0;
-        updates[`teams/${teamId}/wrongCount`] = (team?.wrongCount || 0) + 1;
-        addLog(`回合 #${tk}：【${team?.name}】答錯《${card.title}》(${card.year})，${drewReplacement ? "已補抽 1 張" : "牌庫已空無補牌"}`, "warn");
-      }
-
-      updates.lastResult = {
-        turnKey: tk,
-        turnNonce: roomData.turn.turnNonce,
-        teamId,
-        teamName: team?.name || teamId,
-        teamColor: team?.badgeColor || "#1E4D3B",
-        cardId: card.id,
-        title: card.title,
-        year: card.year,
-        displayDate: card.displayDate,
-        fact: card.fact,
-        category: card.category,
-        icon: card.icon,
-        gapIndex: sub.gapIndex,
-        correct,
-        sameYearHit,
-        drewReplacement,
-        timedOut: false,
-        prevStatus: st,
-        resolvedAt: serverTimestamp()
-      };
-
-      try {
-        await update(ref(db, `rooms/${roomCode}`), updates);
-      } catch (err) {
-        processedTurnKeys.delete(tk);
-        addLog(`判定寫入失敗：${err.code || err.message}`, "err");
-      }
-    }
-
-    async function nextTurn() {
-      const t = roomData.turn;
-      if (!t) return;
-      const order = toArray(t.order);
-      const prevStatus = t.prevStatus || "playing";
-      const nextIdx = (t.orderIndex + 1) % order.length;
-      const timerSec = t.timerSec || 0;
-      const nextNonce = (t.turnNonce || 0) + 1;
-
-      if (nextIdx === 0) {
-        const emptyTeams = order.filter((tid) => getTeamHand(roomData.teams?.[tid]).length === 0);
-        if (emptyTeams.length === 1) {
-          await update(ref(db, `rooms/${roomCode}`), {
-            "meta/status": "finished",
-            "turn/phase": "ended",
-            "turn/winnerTeamId": emptyTeams[0],
-            "turn/deadlineAt": null
-          });
-          addLog(`遊戲結束！冠軍：【${roomData.teams?.[emptyTeams[0]]?.name || emptyTeams[0]}】`, "ok");
-          return;
-        }
-        if (emptyTeams.length >= 2) {
-          const drawPile = toArray(roomData.deckState?.drawPile);
-          if (drawPile.length >= emptyTeams.length) {
-            const updates = {
-              "meta/status": "tiebreaker",
-              turn: {
-                turnNonce: nextNonce,
-                turnKey: String(nextNonce),
-                activeTeamId: emptyTeams[0],
-                phase: "awaiting_play",
-                order: emptyTeams,
-                orderIndex: 0,
-                round: (t.round || 1) + 1,
-                prevStatus: "tiebreaker",
-                timerSec,
-                tiebreakerTeams: emptyTeams,
-                deadlineAt: timerSec > 0 ? serverNow() + timerSec * 1000 : null
-              }
-            };
-            for (const tid of emptyTeams) {
-              const drawn = drawPile.pop();
-              updates[`teams/${tid}/hand`] = [drawn];
-            }
-            updates["deckState/drawPile"] = drawPile;
-            await update(ref(db, `rooms/${roomCode}`), updates);
-            addLog(`進入加牌決勝輪！共 ${emptyTeams.length} 隊同輪清空，各補發 1 張牌。`, "warn");
-            return;
-          } else {
-            await update(ref(db, `rooms/${roomCode}`), {
-              "meta/status": "finished",
-              "turn/phase": "ended",
-              "turn/tieWinners": emptyTeams,
-              "turn/deadlineAt": null
-            });
-            addLog(`牌庫不足加牌，${emptyTeams.length} 隊並列冠軍結束！`, "warn");
-            return;
-          }
-        }
-      }
-
-      const nextTeamId = order[nextIdx];
-      await update(ref(db, `rooms/${roomCode}`), {
-        "meta/status": prevStatus,
-        turn: {
-          turnNonce: nextNonce,
-          turnKey: String(nextNonce),
-          activeTeamId: nextTeamId,
-          phase: "awaiting_play",
-          order,
-          orderIndex: nextIdx,
-          round: nextIdx === 0 ? (t.round || 1) + 1 : (t.round || 1),
-          prevStatus,
-          timerSec,
-          tiebreakerTeams: prevStatus === "tiebreaker" ? order : null,
-          deadlineAt: timerSec > 0 ? serverNow() + timerSec * 1000 : null
-        }
-      });
-    }
-
-    async function togglePause() {
-      const m = roomData.meta;
-      const t = roomData.turn;
-      if (!m || !t) return;
-      if (m.status === "paused") {
-        const resumeStatus = t.prevStatus || "playing";
-        const rem = t.pausedRemainingSec || 0;
-        await update(ref(db, `rooms/${roomCode}`), {
-          "meta/status": resumeStatus,
-          "turn/deadlineAt": rem > 0 ? serverNow() + rem * 1000 : null,
-          "turn/pausedRemainingSec": null
-        });
-        addLog("已恢復遊戲", "info");
-      } else if (m.status === "playing" || m.status === "tiebreaker") {
-        const rem = t.deadlineAt ? Math.max(1, Math.ceil((t.deadlineAt - serverNow()) / 1000)) : 0;
-        await update(ref(db, `rooms/${roomCode}`), {
-          "meta/status": "paused",
-          "turn/prevStatus": m.status,
-          "turn/pausedRemainingSec": rem > 0 ? rem : null,
-          "turn/deadlineAt": null
-        });
-        addLog("已暫停遊戲", "info");
-      }
-    }
-
-    async function skipTurn() {
-      const t = roomData.turn;
-      if (!t || !roomData.meta) return;
-      const st = roomData.meta.status;
-      if (st !== "playing" && st !== "tiebreaker" && st !== "paused") return;
-      const prevStatus = st === "paused" ? (t.prevStatus || "playing") : st;
-      processedTurnKeys.add(t.turnKey);
-      const team = roomData.teams?.[t.activeTeamId];
-      await update(ref(db, `rooms/${roomCode}`), {
-        "meta/status": "revealing",
-        "turn/phase": "revealed",
-        "turn/prevStatus": prevStatus,
-        "turn/deadlineAt": null,
-        lastResult: {
-          turnKey: t.turnKey,
-          turnNonce: t.turnNonce,
-          teamId: t.activeTeamId,
-          teamName: team?.name || t.activeTeamId,
-          teamColor: team?.badgeColor || "#1E4D3B",
-          timedOut: true,
-          correct: false,
-          prevStatus,
-          resolvedAt: serverTimestamp()
-        }
-      });
-      addLog(`老師強制跳過【${team?.name}】的回合。`, "warn");
-    }
-
-    async function resetToLobby() {
-      if (!roomCode || !roomData.meta) return;
-      const updates = {
-        "meta/status": "lobby",
-        "meta/locked": false,
-        timeline: null,
-        turn: null,
-        lastResult: null,
-        submissions: null,
-        "deckState/drawPile": [],
-        "deckState/discardPile": []
-      };
-      for (const tid of Object.keys(roomData.teams || {})) {
-        updates[`teams/${tid}/score`] = 0;
-        updates[`teams/${tid}/streak`] = 0;
-        updates[`teams/${tid}/correctCount`] = 0;
-        updates[`teams/${tid}/wrongCount`] = 0;
-        updates[`teams/${tid}/hand`] = null;
-      }
-      processedTurnKeys = new Set();
-      await update(ref(db, `rooms/${roomCode}`), updates);
-      addLog("已重置房間回到大廳（保留已加入小隊）。", "ok");
-    }
-
-    // === RENDER HOST ===
-    function renderHost() {
-      const m = roomData.meta;
-      if (!m) return;
-      const st = m.status;
-      $("hostStatusBadge").textContent = statusLabel(st);
-      $("hostLockBadge").textContent = m.locked ? "🔒 已鎖定房間" : "🔓 開放加入中";
-      const drawLen = toArray(roomData.deckState?.drawPile).length;
-      const totalCards = Object.keys(roomData.deckState?.cards || {}).length || SAMPLE_CARDS.length;
-      $("hostDeckBadge").textContent = st === "lobby" ? `範例牌庫：${totalCards} 張` : `牌庫剩餘：${drawLen} 張`;
-
-      $("hostLobbyPanel").classList.toggle("hidden", st !== "lobby");
-      $("hostGamePanel").classList.toggle("hidden", !(st === "playing" || st === "paused" || st === "revealing" || st === "tiebreaker"));
-      $("hostFinishedPanel").classList.toggle("hidden", st !== "finished");
-
-      const teamEntries = Object.entries(roomData.teams || {});
-      $("hostTeamCount").textContent = teamEntries.length;
-      $("hostNoTeamHint").classList.toggle("hidden", teamEntries.length > 0);
-      $("btnStartGame").disabled = teamEntries.length === 0;
-
-      if (st === "lobby") {
-        $("hostLobbyTeams").innerHTML = teamEntries.map(([tid, tm]) => `
-          <div class="team-chip">
-            <div class="row-actions" style="gap:8px;">
-              <span class="team-dot" style="background:${esc(tm.badgeColor || "#1E4D3B")};"></span>
-              <div>
-                <div style="font-weight:800;">${esc(tm.name)}</div>
-                <div class="muted" style="font-size:0.74rem;">${tm.online ? "🟢 線上" : "⚪ 離線"}</div>
-              </div>
-            </div>
-            <button class="btn btn-sm btn-danger" data-kick="${esc(tid)}">移除</button>
+    function renderSoloBoardsHtml(rid) {
+      const players = Object.values(roomsData[rid]?.players || {});
+      const squadStats = buildSquadStats(players);
+      const sorted = players.slice().sort((a, b) => (b.score || 0) - (a.score || 0) || (a.finishMs || 9e12) - (b.finishMs || 9e12));
+      const rows = sorted.map((p, idx) => {
+        const tot = (p.correct || 0) + (p.wrong || 0);
+        const acc = tot > 0 ? Math.round(((p.correct || 0) / tot) * 100) + "%" : "—";
+        return `
+          <tr>
+            <td><strong>${idx + 1}</strong></td>
+            <td><span class="pill squad-tag-${p.squad}">第 ${p.squad} 小隊</span></td>
+            <td>${p.seatNo ? p.seatNo + " 號" : "—"}</td>
+            <td><strong>${esc(p.name)}</strong></td>
+            <td><strong>${p.score || 0}</strong></td>
+            <td>${p.correct || 0}/${p.wrong || 0} (${acc})</td>
+            <td>${p.finished ? "✅ " + fmtSec(p.finishMs) : "作答中"}</td>
+          </tr>
+        `;
+      }).join("");
+      return `
+        <div class="card">
+          <h3>本桌小隊總分榜（個人分數自動加總）</h3>
+          ${renderSquadBarsHtml(squadStats)}
+        </div>
+        <div class="card">
+          <h3>本桌個人排行榜</h3>
+          <div class="tbl-scroll">
+            <table>
+              <thead><tr><th>名次</th><th>小隊</th><th>座號</th><th>姓名</th><th>分數</th><th>對/錯（率）</th><th>狀態／耗時</th></tr></thead>
+              <tbody>${rows || '<tr><td colspan="7" class="muted">尚無資料</td></tr>'}</tbody>
+            </table>
           </div>
-        `).join("");
-        $("hostLobbyTeams").querySelectorAll("[data-kick]").forEach((btn) => {
-          btn.addEventListener("click", () => {
-            remove(ref(db, `rooms/${roomCode}/teams/${btn.dataset.kick}`)).catch((e) => addLog(e.message, "err"));
-          });
-        });
-      }
-
-      if (st === "playing" || st === "paused" || st === "revealing" || st === "tiebreaker") {
-        const t = roomData.turn || {};
-        const activeTeam = roomData.teams?.[t.activeTeamId];
-        const banner = $("hostTurnBanner");
-        banner.className = "turn-banner " + (st === "tiebreaker" ? "tiebreaker" : "wait");
-        if (st === "paused") {
-          $("hostTurnText").textContent = `⏸ 遊戲已暫停（原輪到：${activeTeam?.name || "—"}）`;
-        } else if (st === "revealing") {
-          $("hostTurnText").textContent = `🔎 揭曉結果｜第 ${t.round || 1} 輪・回合 #${t.turnKey || 1}`;
-        } else if (st === "tiebreaker") {
-          $("hostTurnText").textContent = `🔥 加牌決勝輪｜輪到【${activeTeam?.name || "—"}】出牌！`;
-        } else {
-          $("hostTurnText").textContent = `🎯 第 ${t.round || 1} 輪・回合 #${t.turnKey || 1}｜輪到【${activeTeam?.name || "—"}】出牌`;
-        }
-        $("btnPauseResume").textContent = st === "paused" ? "▶ 繼續" : "⏸ 暫停";
-        $("btnPauseResume").disabled = st === "revealing";
-        $("btnSkipTurn").disabled = st === "revealing";
-
-        const rb = $("hostRevealBox");
-        if (st === "revealing" && roomData.lastResult) {
-          const r = roomData.lastResult;
-          rb.className = "reveal-box " + (r.correct ? "ok" : "bad");
-          if (r.timedOut) {
-            rb.innerHTML = `<h3>⏭ 回合跳過</h3><p>【${esc(r.teamName)}】本回合未完成出牌，手牌維持不變。</p>`;
-          } else if (r.invalid) {
-            rb.innerHTML = `<h3>⚠️ 異常提交已攔截</h3><p>老師端驗證未通過（卡牌不在手牌或位置無效）。</p>`;
-          } else {
-            rb.innerHTML = `
-              <div class="pill ${r.correct ? "pill-ok" : "pill-bad"}">${r.correct ? "✅ 放置正確！" : "❌ 放置錯誤！"}${r.sameYearHit ? "（同年份雙向判定算對）" : ""}</div>
-              <h2 class="mt-2">${esc(r.icon || "")} ${esc(r.title)}</h2>
-              <div class="reveal-year">${esc(r.displayDate || r.year)}</div>
-              <p class="muted" style="max-width:600px; margin:6px auto 12px;">${esc(r.fact || "")}</p>
-              <div class="muted" style="font-size:0.84rem;">
-                出牌小隊：<strong>${esc(r.teamName)}</strong>｜
-                ${r.correct ? "已加入時間線並 +1 分！" : (r.drewReplacement ? "已棄置此牌並補抽 1 張新牌。" : "已棄置此牌（牌庫已空無補牌）。")}
-              </div>
-            `;
-          }
-          rb.innerHTML += `<div class="mt-3"><button class="btn btn-primary btn-lg" id="btnNextTurn">下一回合 →</button></div>`;
-          rb.classList.remove("hidden");
-          $("btnNextTurn").addEventListener("click", () => nextTurn().catch((e) => showAlert(e.message, "bad")));
-        } else {
-          rb.classList.add("hidden");
-        }
-
-        $("hostTlCount").textContent = roomData.timeline.length;
-        const newestId = roomData.lastResult?.correct ? roomData.lastResult.cardId : null;
-        $("hostTimelineRail").innerHTML = roomData.timeline.map((c) => `
-          <div class="tl-card ${c.id === newestId ? "newest" : ""}">
-            <div>
-              <div class="tl-year">${esc(c.year)}</div>
-              <div class="tl-date">${esc(c.displayDate || "")}</div>
-              <div class="tl-title">${esc(c.icon || "")} ${esc(c.title)}</div>
-            </div>
-            <div class="tl-meta">
-              <span>${esc(c.category || "")}</span>
-              <span>${esc(c.placedByTeamName || "")}</span>
-            </div>
-          </div>
-        `).join("");
-
-        $("hostScoreboard").innerHTML = teamEntries
-          .sort((a, b) => getTeamHand(a[1]).length - getTeamHand(b[1]).length || (b[1].score || 0) - (a[1].score || 0))
-          .map(([tid, tm]) => `
-            <div class="team-chip ${tid === t.activeTeamId && st !== "revealing" ? "active" : ""}">
-              <div class="row-actions" style="gap:8px;">
-                <span class="team-dot" style="background:${esc(tm.badgeColor || "#1E4D3B")};"></span>
-                <div>
-                  <div style="font-weight:800;">${esc(tm.name)} ${tm.online ? "🟢" : "⚪"}</div>
-                  <div class="muted" style="font-size:0.76rem;">答對 ${tm.correctCount || 0} / 答錯 ${tm.wrongCount || 0}｜連勝 ${tm.streak || 0}</div>
-                </div>
-              </div>
-              <div style="text-align:right;">
-                <div style="font-weight:900; color:var(--pine-dark);">剩 ${getTeamHand(tm).length} 張</div>
-                <div class="muted" style="font-size:0.74rem;">${tm.score || 0} 分</div>
-              </div>
-            </div>
-          `).join("");
-      }
-
-      if (st === "finished") {
-        renderPodium("hostWinnerHeading", "hostPodium");
-      }
+        </div>
+      `;
     }
 
-    function renderPodium(headingId, tableId) {
-      const t = roomData.turn || {};
-      const entries = Object.entries(roomData.teams || {})
-        .sort((a, b) => getTeamHand(a[1]).length - getTeamHand(b[1]).length || (b[1].score || 0) - (a[1].score || 0));
-      if (t.winnerTeamId && roomData.teams?.[t.winnerTeamId]) {
-        $(headingId).textContent = `🏆 恭喜【${roomData.teams[t.winnerTeamId].name}】率先清空手牌奪冠！`;
-      } else if (t.tieWinners && toArray(t.tieWinners).length > 0) {
-        const names = toArray(t.tieWinners).map((id) => roomData.teams?.[id]?.name || id).join("、");
-        $(headingId).textContent = `🏆 牌庫抽盡，並列冠軍：${names}`;
-      } else {
-        $(headingId).textContent = "🏆 遊戲結束！";
+    // =========================================================================
+    // 個人賽畫面與操作
+    // =========================================================================
+    $("btn-solo-board").addEventListener("click", () => {
+      state.soloInlineBoardOpen = !state.soloInlineBoardOpen;
+      renderSoloView();
+    });
+
+    function renderSoloView() {
+      const rid = state.activeRoomId, pid = state.activePlayerId;
+      const room = roomsData[rid];
+      const cfg = getRoomConfig(rid);
+      const game = room?.game || {};
+      const player = room?.players?.[pid];
+      if (!player) {
+        showBanner("找不到你在本桌的紀錄（可能已被老師重置），請重新加入。", "err");
+        showView("home");
+        return;
       }
-      $(tableId).innerHTML = `
-        <table class="podium-table">
-          <thead><tr><th>名次</th><th>小隊</th><th>剩餘手牌</th><th>答對 / 答錯</th><th>總得分</th></tr></thead>
+
+      $("solo-room-label").textContent = `${rid}｜${cfg.title}`;
+      $("solo-player-label").textContent = `第 ${player.squad} 小隊 ・ ${player.seatNo} 號 ${player.name}`;
+      const pool = toArr(game.soloPool);
+      const curIdx = Number(player.soloIndex) || 0;
+      $("solo-progress").textContent = `進度 ${Math.min(curIdx, pool.length)}/${pool.length}`;
+      $("solo-score").textContent = `分數 ${player.score || 0}`;
+      $("solo-streak").textContent = `連擊 ${player.streak || 0}`;
+
+      const inlineBoard = $("solo-inline-board");
+      if (state.soloInlineBoardOpen) {
+        inlineBoard.innerHTML = renderSoloBoardsHtml(rid);
+        inlineBoard.classList.remove("hidden");
+      } else {
+        inlineBoard.classList.add("hidden");
+      }
+
+      if (game.status !== "playing" && game.status !== "ended") {
+        $("solo-lobby-box").classList.remove("hidden");
+        $("solo-play-area").classList.add("hidden");
+        $("solo-done-area").classList.add("hidden");
+        $("solo-lobby-count").textContent = Object.keys(room?.players || {}).length;
+        return;
+      }
+      $("solo-lobby-box").classList.add("hidden");
+
+      if (player.finished || game.status === "ended" || curIdx >= pool.length) {
+        $("solo-play-area").classList.add("hidden");
+        $("solo-done-area").classList.remove("hidden");
+        const tot = (player.correct || 0) + (player.wrong || 0);
+        const acc = tot > 0 ? Math.round(((player.correct || 0) / tot) * 100) : 0;
+        $("solo-done-summary").textContent =
+          `第 ${player.squad} 小隊 ${player.seatNo} 號 ${player.name}｜得分 ${player.score || 0} 分｜答對 ${player.correct || 0}/${tot} 題（${acc}%）｜耗時 ${fmtSec(player.finishMs)}`;
+        $("solo-done-boards").innerHTML = renderSoloBoardsHtml(rid);
+        return;
+      }
+
+      $("solo-done-area").classList.add("hidden");
+      $("solo-play-area").classList.remove("hidden");
+
+      let tl = toArr(player.soloTimeline);
+      if (!tl.length && game.soloAnchor) tl = [game.soloAnchor];
+      tl = sortByTimeline(tl);
+
+      const displayCardId = state.soloPendingNext ? state.soloLastInserted : pool[curIdx];
+      const curCard = CARD_MAP[displayCardId];
+      if (!curCard) return;
+
+      $("solo-current-box").classList.toggle("hidden", state.soloPendingNext);
+      $("solo-next-wrap").classList.toggle("hidden", !state.soloPendingNext);
+      if (!state.soloPendingNext) {
+        $("solo-feedback").classList.add("hidden");
+        $("solo-card-tag").textContent = `第 ${curIdx + 1} 題｜${curCard.tag}`;
+        $("solo-card-title").textContent = curCard.title;
+        $("solo-card-hint").textContent = curCard.hint;
+      }
+
+      const wrap = $("solo-timeline");
+      let html = "";
+      for (let i = 0; i <= tl.length; i++) {
+        if (!state.soloPendingNext) {
+          const label = i === 0 ? "⬆️ 放在最前面（最早）" : (i === tl.length ? "⬇️ 放在最後面（最晚）" : "➕ 放在這兩個事件之間");
+          html += `<button class="slot-btn" onclick="submitSoloSlot(${i})">${label}</button>`;
+        }
+        if (i < tl.length) {
+          const c = CARD_MAP[tl[i]];
+          const hl = state.soloPendingNext && tl[i] === state.soloLastInserted ? " just-added" : "";
+          html += `
+            <div class="tl-card${hl}">
+              <div class="tl-year">${c.year}</div>
+              <div class="tl-body">
+                <div class="t-title">${esc(c.title)}</div>
+                <div class="t-desc">${esc(c.dateLabel)}｜${esc(c.desc)}</div>
+              </div>
+            </div>
+          `;
+        }
+      }
+      wrap.innerHTML = html;
+    }
+
+    window.submitSoloSlot = async function(insertIdx) {
+      if (state.busy || state.soloPendingNext) return;
+      state.busy = true;
+      try {
+        const rid = state.activeRoomId, pid = state.activePlayerId;
+        const room = roomsData[rid];
+        const game = room?.game || {};
+        const player = room?.players?.[pid];
+        if (!player || !game) return;
+        const pool = toArr(game.soloPool);
+        const curIdx = Number(player.soloIndex) || 0;
+        const cardId = pool[curIdx];
+        if (!cardId) return;
+
+        let tl = toArr(player.soloTimeline);
+        if (!tl.length && game.soloAnchor) tl = [game.soloAnchor];
+        tl = sortByTimeline(tl);
+
+        const ok = judgePlacement(tl, cardId, insertIdx);
+        const nextTl = sortByTimeline([...tl, cardId]);
+        const card = CARD_MAP[cardId];
+        const newStreak = ok ? (Number(player.streak) || 0) + 1 : 0;
+        const bonus = ok && newStreak >= 2 ? Math.min(10, (newStreak - 1) * 2) : 0;
+        const gained = ok ? 10 + bonus : 0;
+        const newScore = (Number(player.score) || 0) + gained;
+        const newCorrect = (Number(player.correct) || 0) + (ok ? 1 : 0);
+        const newWrong = (Number(player.wrong) || 0) + (ok ? 0 : 1);
+        const nextIdx = curIdx + 1;
+        const now = Date.now();
+        const isLast = nextIdx >= pool.length;
+        const finishMs = isLast ? Math.max(1, now - (Number(game.startedAt) || Number(player.joinedAt) || now)) : 0;
+
+        // 顯示回饋
+        const fb = $("solo-feedback");
+        fb.className = "feedback-box " + (ok ? "ok" : "err");
+        fb.innerHTML = ok
+          ? `<strong>✅ 答對！+${gained} 分${bonus ? `（含連擊 +${bonus}）` : ""}</strong><br>${esc(card.dateLabel)}：<strong>${esc(card.title)}</strong><br><span class="tiny" style="color:inherit">${esc(card.desc)}</span>`
+          : `<strong>❌ 放錯位置囉！</strong>${esc(correctGapHint(tl, cardId))}<br>${esc(card.dateLabel)}：<strong>${esc(card.title)}</strong><br><span class="tiny" style="color:inherit">${esc(card.desc)}</span>`;
+        fb.classList.remove("hidden");
+
+        state.soloPendingNext = true;
+        state.soloLastInserted = cardId;
+
+        await db.ref(`rooms/${rid}/players/${pid}`).update({
+          score: newScore,
+          correct: newCorrect,
+          wrong: newWrong,
+          streak: newStreak,
+          soloTimeline: nextTl,
+          soloIndex: nextIdx,
+          finished: isLast,
+          finishMs,
+          lastSeen: now
+        });
+
+        $("btn-solo-next").textContent = isLast ? "🏁 查看最終結算" : "➡️ 繼續下一張";
+        renderSoloView();
+      } finally {
+        state.busy = false;
+      }
+    };
+
+    $("btn-solo-next").addEventListener("click", () => {
+      state.soloPendingNext = false;
+      state.soloLastInserted = null;
+      renderSoloView();
+    });
+
+    // =========================================================================
+    // 小隊賽畫面與操作
+    // =========================================================================
+    function renderTeamView() {
+      const rid = state.activeRoomId, pid = state.activePlayerId;
+      const room = roomsData[rid];
+      const cfg = getRoomConfig(rid);
+      const game = room?.game || {};
+      const playersMap = room?.players || {};
+      const me = playersMap[pid];
+      if (!me) {
+        showBanner("找不到你在本桌的紀錄，請重新加入。", "err");
+        showView("home");
+        return;
+      }
+      const players = Object.values(playersMap).sort((a, b) => a.squad - b.squad);
+      $("team-room-label").textContent = `${rid}｜${cfg.title}`;
+      $("team-player-label").textContent = `你的身份：${me.name}（第 ${me.squad} 小隊）`;
+      $("team-turn-chips").innerHTML = players.map(p => {
+        const active = game.status === "playing" && game.currentTurn === p.id;
+        return `<span class="stat-chip" style="${active ? `background:${SQUAD_COLORS[p.squad]};color:#fff;border-color:${SQUAD_COLORS[p.squad]}` : ""}">
+          ${active ? "▶ " : ""}${esc(p.name)}｜${p.score || 0}分｜剩 ${toArr(p.hand).length}張
+        </span>`;
+      }).join("");
+
+      if (game.status !== "playing" && game.status !== "ended") {
+        $("team-lobby-box").classList.remove("hidden");
+        $("team-play-area").classList.add("hidden");
+        $("team-done-area").classList.add("hidden");
+        $("team-lobby-list").innerHTML = players.map(p => `<span class="pill squad-tag-${p.squad}" style="margin:4px">${esc(p.name)}</span>`).join("");
+        return;
+      }
+      $("team-lobby-box").classList.add("hidden");
+
+      if (game.status === "ended") {
+        $("team-play-area").classList.add("hidden");
+        $("team-done-area").classList.remove("hidden");
+        $("team-winner-text").textContent = game.winner || "本局結束！";
+        const ranked = players.slice().sort((a, b) => toArr(a.hand).length - toArr(b.hand).length || (b.score || 0) - (a.score || 0));
+        $("team-final-table").innerHTML = `
+          <table><thead><tr><th>名次</th><th>小隊</th><th>分數</th><th>剩餘手牌</th><th>對/錯</th></tr></thead>
+          <tbody>${ranked.map((p, i) => `<tr><td><strong>${i + 1}</strong></td><td>${esc(p.name)}</td><td>${p.score || 0}</td><td>${toArr(p.hand).length} 張</td><td>${p.correct || 0}/${p.wrong || 0}</td></tr>`).join("")}</tbody></table>
+        `;
+        return;
+      }
+
+      $("team-done-area").classList.add("hidden");
+      $("team-play-area").classList.remove("hidden");
+
+      const lb = $("team-last-banner");
+      if (game.lastMsg) {
+        lb.className = "banner " + (game.lastOk ? "ok" : "err");
+        lb.textContent = game.lastMsg;
+        lb.classList.remove("hidden");
+      } else {
+        lb.classList.add("hidden");
+      }
+
+      const myTurn = game.currentTurn === pid;
+      const turnPlayer = playersMap[game.currentTurn];
+      $("team-turn-status").textContent = myTurn ? "🟢 輪到你們出牌！先選一張手牌：" : `⏳ 等待「${turnPlayer ? turnPlayer.name : "其他小隊"}」出牌…`;
+
+      const myHand = toArr(me.hand);
+      if (state.teamSelectedCard && !myHand.includes(state.teamSelectedCard)) state.teamSelectedCard = null;
+      $("team-hand").innerHTML = myHand.map(cid => {
+        const c = CARD_MAP[cid];
+        const sel = state.teamSelectedCard === cid ? " selected" : "";
+        return `
+          <button type="button" class="hand-card${sel}" ${myTurn ? "" : "disabled"} onclick="selectTeamCard('${cid}')">
+            <div class="hc-title">${esc(c.title)}</div>
+            <div class="hc-hint">${esc(c.hint)}</div>
+          </button>
+        `;
+      }).join("");
+
+      const tl = sortByTimeline(toArr(game.timeline));
+      let html = "";
+      for (let i = 0; i <= tl.length; i++) {
+        if (myTurn && state.teamSelectedCard) {
+          const label = i === 0 ? "⬆️ 放在最前面" : (i === tl.length ? "⬇️ 放在最後面" : "➕ 插入這裡");
+          html += `<button class="slot-btn" onclick="submitTeamSlot(${i})">${label}</button>`;
+        }
+        if (i < tl.length) {
+          const c = CARD_MAP[tl[i]];
+          html += `
+            <div class="tl-card">
+              <div class="tl-year">${c.year}</div>
+              <div class="tl-body">
+                <div class="t-title">${esc(c.title)}</div>
+                <div class="t-desc">${esc(c.dateLabel)}｜${esc(c.desc)}</div>
+              </div>
+            </div>
+          `;
+        }
+      }
+      $("team-timeline").innerHTML = html;
+    }
+
+    window.selectTeamCard = function(cid) {
+      state.teamSelectedCard = state.teamSelectedCard === cid ? null : cid;
+      renderTeamView();
+    };
+
+    window.submitTeamSlot = async function(insertIdx) {
+      if (state.busy || !state.teamSelectedCard) return;
+      state.busy = true;
+      try {
+        const rid = state.activeRoomId, pid = state.activePlayerId;
+        const room = roomsData[rid];
+        const game = room?.game || {};
+        const me = room?.players?.[pid];
+        if (!me || game.currentTurn !== pid) return;
+
+        const cid = state.teamSelectedCard;
+        const card = CARD_MAP[cid];
+        const tl = sortByTimeline(toArr(game.timeline));
+        const ok = judgePlacement(tl, cid, insertIdx);
+        let deck = toArr(game.deck);
+        let myHand = toArr(me.hand).filter(x => x !== cid);
+        const now = Date.now();
+        let nextTl = tl.slice();
+        let msg = "";
+
+        if (ok) {
+          nextTl = sortByTimeline([...tl, cid]);
+          msg = `✅ ${me.name} 答對！「${card.title}」為 ${card.dateLabel}（+10 分）`;
+        } else {
+          const draw = deck.shift();
+          if (draw) myHand.push(draw);
+          msg = `❌ ${me.name} 放錯！「${card.title}」為 ${card.dateLabel}，已棄牌並${draw ? "補抽 1 張" : "無牌可補"}`;
+        }
+
+        const order = toArr(game.turnOrder);
+        const curPos = order.indexOf(pid);
+        const nextTurn = order.length ? order[(curPos + 1) % order.length] : pid;
+        const newScore = (Number(me.score) || 0) + (ok ? 10 : 0);
+        const finished = myHand.length === 0;
+
+        await db.ref(`rooms/${rid}/players/${pid}`).update({
+          hand: myHand.length ? myHand : null,
+          score: newScore,
+          correct: (Number(me.correct) || 0) + (ok ? 1 : 0),
+          wrong: (Number(me.wrong) || 0) + (ok ? 0 : 1),
+          finished,
+          finishMs: finished ? Math.max(1, now - (Number(game.startedAt) || now)) : 0,
+          lastSeen: now
+        });
+
+        await db.ref(`rooms/${rid}/game`).update({
+          timeline: nextTl,
+          deck: deck.length ? deck : null,
+          currentTurn: finished ? pid : nextTurn,
+          status: finished ? "ended" : "playing",
+          endedAt: finished ? now : 0,
+          winner: finished ? `恭喜「${me.name}」率先清空手牌奪冠！（${newScore} 分）` : "",
+          lastMsg: msg.slice(0, 150),
+          lastOk: ok
+        });
+
+        await db.ref(`rooms/${rid}/logs`).push({ ts: now, text: msg.slice(0, 150), ok });
+        state.teamSelectedCard = null;
+      } finally {
+        state.busy = false;
+      }
+    };
+
+    // =========================================================================
+    // 教師控台
+    // =========================================================================
+    $("btn-home").addEventListener("click", () => {
+      state.activeRoomId = null;
+      state.activePlayerId = null;
+      showView("home");
+    });
+
+    $("btn-teacher").addEventListener("click", () => {
+      if (state.teacherUnlocked) {
+        openTeacherView();
+      } else {
+        $("pwd-input").value = "";
+        $("pwd-error").classList.add("hidden");
+        $("pwd-modal").classList.remove("hidden");
+        setTimeout(() => $("pwd-input").focus(), 50);
+      }
+    });
+    $("pwd-cancel").addEventListener("click", () => $("pwd-modal").classList.add("hidden"));
+    $("pwd-input").addEventListener("keydown", e => { if (e.key === "Enter") $("pwd-submit").click(); });
+    $("pwd-submit").addEventListener("click", () => {
+      if ($("pwd-input").value === TEACHER_PWD) {
+        state.teacherUnlocked = true;
+        sessionStorage.setItem("stl_teacher", "1");
+        $("pwd-modal").classList.add("hidden");
+        openTeacherView();
+      } else {
+        $("pwd-error").classList.remove("hidden");
+      }
+    });
+    $("btn-teacher-logout").addEventListener("click", () => {
+      state.teacherUnlocked = false;
+      sessionStorage.removeItem("stl_teacher");
+      showView("home");
+    });
+
+    function openTeacherView() {
+      showView("teacher");
+      renderTeacherRooms();
+      renderTeacherScores();
+      renderTeacherCards();
+    }
+
+    document.querySelectorAll("#view-teacher .tab-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll("#view-teacher .tab-btn").forEach(b => b.classList.toggle("active", b === btn));
+        const t = btn.dataset.tab;
+        $("t-tab-rooms").classList.toggle("hidden", t !== "rooms");
+        $("t-tab-scores").classList.toggle("hidden", t !== "scores");
+        $("t-tab-cards").classList.toggle("hidden", t !== "cards");
+        if (t === "scores") renderTeacherScores();
+        if (t === "cards") renderTeacherCards();
+      });
+    });
+
+    function renderTeacherRooms() {
+      $("t-tab-rooms").innerHTML = ROOM_IDS.map(rid => {
+        const cfg = getRoomConfig(rid);
+        const game = roomsData[rid]?.game || {};
+        const players = Object.values(roomsData[rid]?.players || {});
+        const stLabel = game.status === "playing" ? "🟢 進行中" : (game.status === "ended" ? "🏁 已結算" : "⏳ 等待中");
+        const pBadges = players.map(p =>
+          `<span class="pill squad-tag-${p.squad}" style="margin:2px">${p.seatNo ? p.seatNo + "號 " : ""}${esc(p.name)} (${p.score || 0})</span>`
+        ).join("");
+        return `
+          <div class="card">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+              <h3 style="margin:0">${rid}｜${stLabel}</h3>
+              <button class="btn btn-outline btn-sm" onclick="openQr('${rid}')">📱 QR 碼</button>
+            </div>
+            <div class="grid-2" style="gap:8px">
+              <div class="form-row" style="margin-bottom:6px">
+                <label class="tiny">桌次名稱</label>
+                <input type="text" id="tc-title-${rid}" value="${esc(cfg.title)}" maxlength="24" />
+              </div>
+              <div class="form-row" style="margin-bottom:6px">
+                <label class="tiny">遊戲模式</label>
+                <select id="tc-mode-${rid}">
+                  <option value="solo" ${cfg.mode === "solo" ? "selected" : ""}>🎯 個人賽（含小隊總分）</option>
+                  <option value="team" ${cfg.mode === "team" ? "selected" : ""}>🤝 小隊賽（回合制）</option>
+                </select>
+              </div>
+            </div>
+            <div class="grid-2" style="gap:8px">
+              <div class="form-row" style="margin-bottom:6px">
+                <label class="tiny">主題牌庫</label>
+                <select id="tc-theme-${rid}">
+                  ${Object.entries(THEMES).map(([k, v]) => `<option value="${k}" ${cfg.theme === k ? "selected" : ""}>${v.label}（${deckByTheme(k).length}張）</option>`).join("")}
+                </select>
+              </div>
+              <div class="form-row" style="margin-bottom:6px">
+                <label class="tiny">${cfg.mode === "solo" ? "個人題數（5～15）" : "每隊手牌（3～8）"}</label>
+                <input type="number" id="tc-count-${rid}" min="${cfg.mode === "solo" ? 5 : 3}" max="${cfg.mode === "solo" ? 15 : 8}" value="${cfg.mode === "solo" ? cfg.soloCount : cfg.handSize}" />
+              </div>
+            </div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;margin:10px 0">
+              <button class="btn btn-outline btn-sm" onclick="saveRoomConfig('${rid}')">💾 儲存設定</button>
+              <button class="btn btn-primary btn-sm" onclick="startRoomGame('${rid}')">▶ 開始遊戲</button>
+              <button class="btn btn-amber btn-sm" onclick="endRoomGame('${rid}')">⏹ 強制結算</button>
+              <button class="btn btn-danger btn-sm" onclick="resetRoom('${rid}')">🗑 清空重置</button>
+            </div>
+            <div class="divider" style="margin:10px 0"></div>
+            <div class="tiny" style="margin-bottom:4px"><strong>在場名單（${players.length}）</strong></div>
+            <div>${pBadges || '<span class="tiny">尚無人加入</span>'}</div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    window.saveRoomConfig = async function(rid) {
+      if (!db) return;
+      const cur = getRoomConfig(rid);
+      const mode = $(`tc-mode-${rid}`).value;
+      const theme = $(`tc-theme-${rid}`).value;
+      const title = $(`tc-title-${rid}`).value.trim().slice(0, 30) || DEFAULT_ROOM_CONFIG[rid].title;
+      const num = parseInt($(`tc-count-${rid}`).value, 10) || (mode === "solo" ? 8 : 5);
+      await db.ref(`rooms/${rid}/config`).set({
+        mode,
+        theme,
+        title,
+        soloCount: mode === "solo" ? Math.min(15, Math.max(5, num)) : cur.soloCount,
+        handSize: mode === "team" ? Math.min(8, Math.max(3, num)) : cur.handSize,
+        updatedAt: Date.now()
+      });
+      showBanner(`已儲存 ${rid} 設定。`, "ok");
+    };
+
+    window.startRoomGame = async function(rid) {
+      if (!db) return;
+      await saveRoomConfig(rid);
+      const cfg = getRoomConfig(rid);
+      const poolAll = shuffle(deckByTheme(cfg.theme));
+      const playersMap = roomsData[rid]?.players || {};
+      const players = Object.values(playersMap);
+      const now = Date.now();
+
+      if (cfg.mode === "solo") {
+        const anchor = poolAll[0];
+        const soloPool = poolAll.slice(1, 1 + Math.min(cfg.soloCount, poolAll.length - 1));
+        const updates = {};
+        updates[`rooms/${rid}/game`] = {
+          status: "playing",
+          startedAt: now,
+          endedAt: 0,
+          currentTurn: "",
+          soloAnchor: anchor,
+          soloPool,
+          lastMsg: "個人賽已開始！",
+          lastOk: true,
+          winner: ""
+        };
+        players.forEach(p => {
+          updates[`rooms/${rid}/players/${p.id}/score`] = 0;
+          updates[`rooms/${rid}/players/${p.id}/correct`] = 0;
+          updates[`rooms/${rid}/players/${p.id}/wrong`] = 0;
+          updates[`rooms/${rid}/players/${p.id}/streak`] = 0;
+          updates[`rooms/${rid}/players/${p.id}/soloIndex`] = 0;
+          updates[`rooms/${rid}/players/${p.id}/soloTimeline`] = [anchor];
+          updates[`rooms/${rid}/players/${p.id}/finished`] = false;
+          updates[`rooms/${rid}/players/${p.id}/finishMs`] = 0;
+        });
+        await db.ref().update(updates);
+        showBanner(`${rid} 個人賽已開始！（共 ${soloPool.length} 題，起點：${CARD_MAP[anchor].year}）`, "ok");
+      } else {
+        if (players.length < 1) {
+          showBanner(`${rid} 尚無小隊加入，無法開始小隊賽。`, "err");
+          return;
+        }
+        const deck = poolAll.slice();
+        const anchor = deck.shift();
+        const ordered = players.slice().sort((a, b) => a.squad - b.squad);
+        const handSize = Math.min(cfg.handSize, Math.max(3, Math.floor(deck.length / ordered.length)));
+        const updates = {};
+        ordered.forEach(p => {
+          const hand = deck.splice(0, handSize);
+          updates[`rooms/${rid}/players/${p.id}/hand`] = hand;
+          updates[`rooms/${rid}/players/${p.id}/score`] = 0;
+          updates[`rooms/${rid}/players/${p.id}/correct`] = 0;
+          updates[`rooms/${rid}/players/${p.id}/wrong`] = 0;
+          updates[`rooms/${rid}/players/${p.id}/finished`] = false;
+          updates[`rooms/${rid}/players/${p.id}/finishMs`] = 0;
+        });
+        updates[`rooms/${rid}/game`] = {
+          status: "playing",
+          startedAt: now,
+          endedAt: 0,
+          timeline: [anchor],
+          deck: deck.length ? deck : null,
+          turnOrder: ordered.map(p => p.id),
+          currentTurn: ordered[0].id,
+          lastMsg: `小隊賽開始！由「${ordered[0].name}」先手`,
+          lastOk: true,
+          winner: ""
+        };
+        await db.ref().update(updates);
+        showBanner(`${rid} 小隊賽已開始！`, "ok");
+      }
+    };
+
+    window.endRoomGame = async function(rid) {
+      if (!db) return;
+      if (!confirm(`確定要強制結算 ${rid} 並顯示排行榜嗎？`)) return;
+      await db.ref(`rooms/${rid}/game`).update({
+        status: "ended",
+        endedAt: Date.now(),
+        winner: "老師已結束本局，請查看成績排行榜！"
+      });
+      showBanner(`${rid} 已結算。`, "ok");
+    };
+
+    window.resetRoom = async function(rid) {
+      if (!db) return;
+      if (!confirm(`確定要清空 ${rid} 的所有玩家與遊戲紀錄，恢復待機狀態嗎？`)) return;
+      const cfg = getRoomConfig(rid);
+      await db.ref(`rooms/${rid}`).set({
+        config: { ...cfg, updatedAt: Date.now() },
+        game: { status: "lobby", startedAt: 0, endedAt: 0, lastMsg: "", lastOk: true, winner: "" }
+      });
+      showBanner(`${rid} 已重置完成。`, "ok");
+    };
+
+    function renderTeacherScores() {
+      const allPlayers = [];
+      ROOM_IDS.forEach(rid => {
+        const cfg = getRoomConfig(rid);
+        Object.values(roomsData[rid]?.players || {}).forEach(p => {
+          allPlayers.push({ ...p, roomId: rid, roomTitle: cfg.title, mode: cfg.mode, themeLabel: THEMES[cfg.theme].label });
+        });
+      });
+      $("t-squad-bars").innerHTML = renderSquadBarsHtml(buildSquadStats(allPlayers));
+      const sorted = allPlayers.slice().sort((a, b) => (b.score || 0) - (a.score || 0) || a.squad - b.squad || (a.seatNo || 0) - (b.seatNo || 0));
+      $("t-all-players").innerHTML = `
+        <table>
+          <thead><tr><th>桌次</th><th>模式</th><th>小隊</th><th>座號</th><th>姓名／隊名</th><th>分數</th><th>對/錯</th><th>狀態／耗時</th></tr></thead>
           <tbody>
-            ${entries.map(([tid, tm], i) => `
+            ${sorted.map(p => `
               <tr>
-                <td><strong>${i === 0 ? "🥇 1" : i === 1 ? "🥈 2" : i === 2 ? "🥉 3" : i + 1}</strong></td>
-                <td><span class="team-dot" style="display:inline-block; vertical-align:middle; margin-right:6px; background:${esc(tm.badgeColor || "#1E4D3B")};"></span>${esc(tm.name)}</td>
-                <td>${getTeamHand(tm).length} 張</td>
-                <td>${tm.correctCount || 0} / ${tm.wrongCount || 0}</td>
-                <td><strong>${tm.score || 0}</strong></td>
+                <td>${p.roomId}</td>
+                <td>${p.mode === "solo" ? "個人" : "小隊"}</td>
+                <td><span class="pill squad-tag-${p.squad}">第 ${p.squad} 小隊</span></td>
+                <td>${p.seatNo || "—"}</td>
+                <td><strong>${esc(p.name)}</strong></td>
+                <td><strong>${p.score || 0}</strong></td>
+                <td>${p.correct || 0}/${p.wrong || 0}</td>
+                <td>${p.finished ? "✅ " + fmtSec(p.finishMs) : "進行中"}</td>
+              </tr>
+            `).join("") || '<tr><td colspan="8" class="muted">目前尚無任何成績紀錄</td></tr>'}
+          </tbody>
+        </table>
+      `;
+    }
+
+    function renderTeacherCards() {
+      const filter = $("t-card-filter").value;
+      const list = (filter === "all" ? CARDS : CARDS.filter(c => c.theme === filter)).slice().sort((a, b) => a.sort - b.sort);
+      $("t-card-list").innerHTML = `
+        <table>
+          <thead><tr><th>ID</th><th>分類</th><th>日期／年份</th><th>標題</th><th>遊戲提示（不爆雷）</th><th>歷史說明</th></tr></thead>
+          <tbody>
+            ${list.map(c => `
+              <tr>
+                <td class="tiny">${c.id}</td>
+                <td><span class="pill">${esc(c.tag)}</span></td>
+                <td><strong>${esc(c.dateLabel)}</strong></td>
+                <td><strong>${esc(c.title)}</strong></td>
+                <td style="white-space:normal;min-width:180px">${esc(c.hint)}</td>
+                <td style="white-space:normal;min-width:240px">${esc(c.desc)}</td>
               </tr>
             `).join("")}
           </tbody>
         </table>
       `;
     }
+    $("t-card-filter").addEventListener("change", renderTeacherCards);
 
-    // === STUDENT LOGIC ===
-    async function joinRoom() {
-      clearAlert();
-      if (!myUid) return;
-      const code = $("joinCodeInput").value.trim().toUpperCase();
-      const name = $("joinNameInput").value.trim();
-      if (!/^[A-HJ-NP-Z2-9]{6}$/.test(code)) {
-        showAlert("請輸入正確的 6 碼大寫房號（不含 I、O、0、1）。", "warn");
-        return;
-      }
-      if (!name || name.length > 20) {
-        showAlert("請輸入 1 到 20 字的小隊名稱。", "warn");
-        return;
-      }
-
-      try {
-        const metaSnap = await get(ref(db, `rooms/${code}/meta`));
-        if (!metaSnap.exists()) {
-          showAlert(`找不到房間「${code}」，請確認房號是否正確。`, "bad");
-          return;
-        }
-        const meta = metaSnap.val();
-        const key = `stl_team_${code}`;
-        const existingTid = localStorage.getItem(key);
-        if (existingTid) {
-          const tSnap = await get(ref(db, `rooms/${code}/teams/${existingTid}`));
-          if (tSnap.exists() && tSnap.val().ownerUid === myUid) {
-            myTeamId = existingTid;
-            localStorage.setItem("stl_last_team", JSON.stringify({ roomCode: code, teamId: myTeamId, teamName: tSnap.val().name }));
-            enterStudent(code, myTeamId);
-            return;
-          }
-        }
-
-        if (meta.locked || meta.status !== "lobby") {
-          showAlert(`此房間目前「${statusLabel(meta.status)}」或已鎖定，無法加入新小隊。`, "warn");
-          return;
-        }
-
-        const tid = "t_" + Math.random().toString(36).slice(2, 10);
-        await set(ref(db, `rooms/${code}/teams/${tid}`), {
-          name,
-          ownerUid: myUid,
-          badgeColor: selectedColor,
-          score: 0,
-          streak: 0,
-          correctCount: 0,
-          wrongCount: 0,
-          online: true,
-          lastSeen: serverTimestamp()
+    // 匯出 CSV（UTF-8 BOM，Excel 中文不亂碼）
+    $("btn-export-csv").addEventListener("click", () => {
+      const header = ["桌次","主題","模式","名次","小隊","座號","姓名或隊名","得分","答對","答錯","答對率","是否完成","耗時(秒)"];
+      const rows = [header];
+      ROOM_IDS.forEach(rid => {
+        const cfg = getRoomConfig(rid);
+        const list = Object.values(roomsData[rid]?.players || {})
+          .sort((a, b) => (b.score || 0) - (a.score || 0) || (a.finishMs || 9e12) - (b.finishMs || 9e12));
+        list.forEach((p, idx) => {
+          const tot = (p.correct || 0) + (p.wrong || 0);
+          const acc = tot > 0 ? Math.round(((p.correct || 0) / tot) * 100) + "%" : "0%";
+          rows.push([
+            rid,
+            THEMES[cfg.theme].label,
+            cfg.mode === "solo" ? "個人賽" : "小隊賽",
+            idx + 1,
+            `第 ${p.squad} 小隊`,
+            p.seatNo || "",
+            p.name,
+            p.score || 0,
+            p.correct || 0,
+            p.wrong || 0,
+            acc,
+            p.finished ? "完成" : "進行中",
+            p.finishMs ? (p.finishMs / 1000).toFixed(1) : ""
+          ]);
         });
-        localStorage.setItem(key, tid);
-        localStorage.setItem("stl_last_team", JSON.stringify({ roomCode: code, teamId: tid, teamName: name }));
-        enterStudent(code, tid);
-      } catch (err) {
-        showAlert(`加入房間失敗：${err.code || err.message}`, "bad");
-      }
-    }
-
-    function enterStudent(code, tid) {
-      clearSubs();
-      roomCode = code;
-      myTeamId = tid;
-      selectedCardId = null;
-      selectedGapIndex = null;
-      submittingTurnKey = null;
-      roomData = { meta: null, teams: {}, timeline: [], turn: null, lastResult: null, deckPublic: {}, deckState: null, submissions: {} };
-      $("stuRoomBadge").textContent = `房號：${code}`;
-      switchView("student");
-      registerPresence(code, tid);
-
-      subscribe(`rooms/${code}/meta`, (s) => { roomData.meta = s.val(); renderStudent(); });
-      subscribe(`rooms/${code}/teams`, (s) => {
-        roomData.teams = s.val() || {};
-        if (!roomData.teams[tid]) {
-          showAlert("本小隊已被老師移除或房間已重置。", "warn");
-          localStorage.removeItem(`stl_team_${code}`);
-          switchView("landing");
-          clearSubs();
-          return;
-        }
-        renderStudent();
       });
-      subscribe(`rooms/${code}/timeline`, (s) => { roomData.timeline = toArray(s.val()); renderStudent(); });
-      subscribe(`rooms/${code}/turn`, (s) => {
-        const prevKey = roomData.turn?.turnKey;
-        roomData.turn = s.val();
-        if (roomData.turn?.turnKey !== prevKey) {
-          selectedCardId = null;
-          selectedGapIndex = null;
-          submittingTurnKey = null;
-        }
-        renderStudent();
-      });
-      subscribe(`rooms/${code}/lastResult`, (s) => { roomData.lastResult = s.val(); renderStudent(); });
-      subscribe(`rooms/${code}/deckPublic`, (s) => { roomData.deckPublic = s.val() || {}; renderStudent(); });
-      startTimerLoop();
-    }
+      const csv = "\uFEFF" + rows.map(r => r.map(x => `"${String(x ?? "").replace(/"/g, '""')}"`).join(",")).join("\r\n");
+      const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `Scout-TimeLine-成績_${new Date().toISOString().slice(0,10)}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+    });
 
-    function renderStudent() {
-      const m = roomData.meta;
-      const me = roomData.teams?.[myTeamId];
-      if (!m || !me) return;
-
-      const myHand = getTeamHand(me);
-      $("stuMyDot").style.background = me.badgeColor || "#1E4D3B";
-      $("stuMyName").textContent = me.name;
-      $("stuHandBadge").textContent = `手牌：${myHand.length}`;
-      $("stuScoreBadge").textContent = `得分：${me.score || 0}`;
-      if (document.activeElement !== $("stuEditName")) {
-        $("stuEditName").value = me.name;
-      }
-
-      const st = m.status;
-      $("stuLobbyPanel").classList.toggle("hidden", st !== "lobby");
-      $("stuGamePanel").classList.toggle("hidden", !(st === "playing" || st === "paused" || st === "revealing" || st === "tiebreaker"));
-      $("stuFinishedPanel").classList.toggle("hidden", st !== "finished");
-
-      if (st === "lobby") {
-        $("stuLobbyTeams").innerHTML = Object.entries(roomData.teams || {}).map(([tid, tm]) => `
-          <div class="team-chip ${tid === myTeamId ? "active" : ""}">
-            <div class="row-actions" style="gap:8px;">
-              <span class="team-dot" style="background:${esc(tm.badgeColor || "#1E4D3B")};"></span>
-              <strong>${esc(tm.name)}${tid === myTeamId ? "（本隊）" : ""}</strong>
-            </div>
-            <span class="muted" style="font-size:0.76rem;">${tm.online ? "🟢" : "⚪"}</span>
-          </div>
-        `).join("");
-        return;
-      }
-
-      if (st === "finished") {
-        renderPodium("stuWinnerHeading", "stuPodium");
-        return;
-      }
-
-      const t = roomData.turn || {};
-      const isMyTurn = (st === "playing" || st === "tiebreaker") && t.phase === "awaiting_play" && t.activeTeamId === myTeamId;
-      const alreadySubmitted = isMyTurn && submittingTurnKey === t.turnKey;
-      const activeTeam = roomData.teams?.[t.activeTeamId];
-
-      const banner = $("stuTurnBanner");
-      if (isMyTurn) {
-        banner.className = "turn-banner " + (st === "tiebreaker" ? "tiebreaker" : "mine");
-        $("stuTurnText").textContent = alreadySubmitted
-          ? "✅ 已送出！等待老師端判定並揭曉…"
-          : (st === "tiebreaker" ? "🔥 加牌決勝輪！輪到你們出牌！" : "🔥 輪到你們出牌！先選一張手牌，再點時間線空隙。");
-      } else if (st === "paused") {
-        banner.className = "turn-banner wait";
-        $("stuTurnText").textContent = "⏸ 老師已暫停遊戲，請稍候…";
-      } else if (st === "revealing") {
-        banner.className = "turn-banner wait";
-        $("stuTurnText").textContent = "🔎 揭曉答案中，請看大螢幕討論…";
+    // QR Code Modal
+    window.openQr = function(rid) {
+      const base = location.href.split("?")[0].split("#")[0];
+      const joinUrl = `${base}?room=${rid}`;
+      $("qr-title").textContent = `${rid}｜${getRoomConfig(rid).title} 掃碼加入`;
+      $("qr-url").textContent = joinUrl;
+      const box = $("qr-canvas");
+      box.innerHTML = "";
+      if (window.QRCode) {
+        new QRCode(box, { text: joinUrl, width: 200, height: 200 });
       } else {
-        banner.className = "turn-banner wait";
-        $("stuTurnText").textContent = `👀 等待【${activeTeam?.name || "其他小隊"}】出牌中…`;
+        box.innerHTML = '<div class="muted" style="padding:20px">QR 套件離線中，請直接複製下方連結提供學生。</div>';
       }
+      $("qr-modal").classList.remove("hidden");
+    };
+    $("qr-close").addEventListener("click", () => $("qr-modal").classList.add("hidden"));
+    $("qr-copy").addEventListener("click", async () => {
+      try {
+        await navigator.clipboard.writeText($("qr-url").textContent);
+        $("qr-copy").textContent = "已複製！";
+        setTimeout(() => { $("qr-copy").textContent = "複製連結"; }, 1400);
+      } catch {
+        alert("請手動複製網址：" + $("qr-url").textContent);
+      }
+    });
 
-      const rb = $("stuRevealBox");
-      if (st === "revealing" && roomData.lastResult) {
-        const r = roomData.lastResult;
-        rb.className = "reveal-box " + (r.correct ? "ok" : "bad");
-        if (r.timedOut) {
-          rb.innerHTML = `<h3>⏭ 回合跳過</h3><p>【${esc(r.teamName)}】本回合已跳過。</p>`;
-        } else if (r.invalid) {
-          rb.innerHTML = `<h3>⚠️ 提交異常</h3><p>老師端已攔截此次異常操作。</p>`;
-        } else {
-          rb.innerHTML = `
-            <div class="pill ${r.correct ? "pill-ok" : "pill-bad"}">${r.correct ? "✅ 答對了！" : "❌ 答錯了！"}${r.sameYearHit ? "（同年份雙向算對）" : ""}</div>
-            <h3 class="mt-2">${esc(r.icon || "")} ${esc(r.title)}</h3>
-            <div class="reveal-year">${esc(r.displayDate || r.year)}</div>
-            <p class="muted" style="font-size:0.86rem;">${esc(r.fact || "")}</p>
-          `;
-        }
-        rb.classList.remove("hidden");
-      } else {
-        rb.classList.add("hidden");
-      }
-
-      const showGaps = isMyTurn && !alreadySubmitted && !!selectedCardId;
-      $("stuGapHint").textContent = showGaps ? "👇 請點選你要插入的虛線空隙" : "由早到晚排列 ➡";
-      const tl = roomData.timeline;
-      const newestId = roomData.lastResult?.correct ? roomData.lastResult.cardId : null;
-      let tlHtml = "";
-      for (let i = 0; i <= tl.length; i++) {
-        if (showGaps) {
-          const gLabel = i === 0 ? "最左" : i === tl.length ? "最右" : "此處";
-          tlHtml += `<button type="button" class="gap-btn ${selectedGapIndex === i ? "selected" : ""}" data-gap="${i}">
-            <span>${selectedGapIndex === i ? "✓" : "＋"}</span>
-            <span>${gLabel}</span>
-          </button>`;
-        }
-        if (i < tl.length) {
-          const c = tl[i];
-          tlHtml += `
-            <div class="tl-card ${c.id === newestId ? "newest" : ""}">
-              <div>
-                <div class="tl-year">${esc(c.year)}</div>
-                <div class="tl-date">${esc(c.displayDate || "")}</div>
-                <div class="tl-title">${esc(c.icon || "")} ${esc(c.title)}</div>
-              </div>
-              <div class="tl-meta"><span>${esc(c.category || "")}</span></div>
-            </div>
-          `;
-        }
-      }
-      $("stuTimelineRail").innerHTML = tlHtml;
-      if (showGaps) {
-        $("stuTimelineRail").querySelectorAll("[data-gap]").forEach((btn) => {
-          btn.addEventListener("click", () => {
-            selectedGapIndex = parseInt(btn.dataset.gap, 10);
-            renderStudent();
-          });
-        });
-      }
-
-      $("stuEmptyHandMsg").classList.toggle("hidden", myHand.length > 0);
-      $("stuHandGrid").innerHTML = myHand.map((cid) => {
-        const card = roomData.deckPublic?.[cid] || { id: cid, title: `卡牌 ${cid}`, icon: "📜", category: "未分類", hint: "" };
-        const isSel = selectedCardId === cid;
-        return `
-          <button type="button" class="hand-card ${isSel ? "selected" : ""}" data-cid="${esc(cid)}" ${isMyTurn && !alreadySubmitted ? "" : "disabled"}>
-            <div class="hc-icon">${esc(card.icon || "📜")}</div>
-            <div class="pill pill-pine" style="align-self:flex-start;">${esc(card.category || "")}</div>
-            <div class="hc-title">${esc(card.title)}</div>
-            <div class="hc-hint">${esc(card.hint || "")}</div>
-            <div class="hc-mystery">年份：？？？</div>
-          </button>
-        `;
-      }).join("");
-
-      if (isMyTurn && !alreadySubmitted) {
-        $("stuHandGrid").querySelectorAll("[data-cid]").forEach((btn) => {
-          btn.addEventListener("click", () => {
-            selectedCardId = btn.dataset.cid;
-            renderStudent();
-          });
-        });
-      }
-
-      const bar = $("stuSubmitBar");
-      if (isMyTurn && !alreadySubmitted && selectedCardId) {
-        const card = roomData.deckPublic?.[selectedCardId];
-        let posDesc = "請先點選上方時間線的虛線空隙";
-        if (selectedGapIndex !== null) {
-          if (selectedGapIndex === 0 && tl[0]) posDesc = `早於 ${tl[0].year}（最左）`;
-          else if (selectedGapIndex === tl.length && tl[tl.length - 1]) posDesc = `晚於 ${tl[tl.length - 1].year}（最右）`;
-          else if (tl[selectedGapIndex - 1] && tl[selectedGapIndex]) posDesc = `${tl[selectedGapIndex - 1].year} ～ ${tl[selectedGapIndex].year} 之間`;
-          else posDesc = `位置 #${selectedGapIndex}`;
-        }
-        $("stuSubmitSummary").textContent = `《${card?.title || selectedCardId}》→ ${posDesc}`;
-        $("btnStuSubmit").disabled = selectedGapIndex === null;
-        bar.classList.remove("hidden");
-      } else {
-        bar.classList.add("hidden");
-      }
+    // 啟動初始化 & QR URL 參數偵測
+    renderHomeTables();
+    const okFb = initFirebase();
+    const qRoom = new URLSearchParams(location.search).get("room");
+    if (okFb && qRoom && ROOM_IDS.includes(qRoom.toUpperCase())) {
+      openJoin(qRoom.toUpperCase());
     }
-
-    async function submitMove() {
-      clearAlert();
-      const t = roomData.turn;
-      if (!t || !selectedCardId || selectedGapIndex === null || submittingTurnKey === t.turnKey) return;
-      submittingTurnKey = t.turnKey;
-      $("btnStuSubmit").disabled = true;
-      renderStudent();
-      try {
-        await set(ref(db, `rooms/${roomCode}/submissions/${t.turnKey}`), {
-          teamId: myTeamId,
-          uid: myUid,
-          cardId: selectedCardId,
-          gapIndex: selectedGapIndex,
-          submittedAt: serverTimestamp()
-        });
-      } catch (err) {
-        submittingTurnKey = null;
-        showAlert(`送出失敗：${err.code || err.message}（若顯示已逾時或非本隊回合，請看大螢幕狀態）`, "bad");
-        renderStudent();
-      }
-    }
-
-    // Countdown Timer
-    function startTimerLoop() {
-      if (timerInterval) clearInterval(timerInterval);
-      timerInterval = setInterval(() => {
-        const m = roomData.meta;
-        const t = roomData.turn;
-        const show = m && (m.status === "playing" || m.status === "tiebreaker") && t?.phase === "awaiting_play" && t?.deadlineAt;
-        const hEl = $("hostTimer");
-        const sEl = $("stuTimer");
-        if (!show) {
-          hEl.classList.add("hidden");
-          sEl.classList.add("hidden");
-          return;
-        }
-        const sec = Math.max(0, Math.ceil((t.deadlineAt - serverNow()) / 1000));
-        [hEl, sEl].forEach((el) => {
-          el.textContent = `${sec}s`;
-          el.classList.remove("hidden");
-          el.classList.toggle("urgent", sec <= 5);
-        });
-      }, 250);
-    }
-
-    // Events
-    $("btnCreateRoom").addEventListener("click", createRoom);
-    $("btnResumeHost").addEventListener("click", () => {
-      const c = localStorage.getItem("stl_host_room");
-      if (c) resumeHost(c);
-    });
-    $("btnForgetHost").addEventListener("click", () => {
-      localStorage.removeItem("stl_host_room");
-      refreshResumeBoxes();
-    });
-    $("btnJoinRoom").addEventListener("click", joinRoom);
-    $("btnResumeTeam").addEventListener("click", () => {
-      try {
-        const obj = JSON.parse(localStorage.getItem("stl_last_team") || "{}");
-        if (obj.roomCode && obj.teamId) {
-          enterStudent(obj.roomCode, obj.teamId);
-        }
-      } catch (_) {}
-    });
-    $("btnSwitchHome").addEventListener("click", () => {
-      clearSubs();
-      clearAlert();
-      switchView("landing");
-    });
-
-    $("btnCopyJoinLink").addEventListener("click", async () => {
-      const url = getJoinUrl(roomCode);
-      try {
-        await navigator.clipboard.writeText(url);
-        $("btnCopyJoinLink").textContent = "✅ 已複製連結";
-        setTimeout(() => { $("btnCopyJoinLink").textContent = "📋 複製加入連結"; }, 1800);
-      } catch (_) {
-        prompt("請複製以下連結給學生：", url);
-      }
-    });
-    $("btnShowQr").addEventListener("click", openQrModal);
-    $("hostQrBox").addEventListener("click", openQrModal);
-    $("btnCloseQrModal").addEventListener("click", closeQrModal);
-    $("qrModal").addEventListener("click", (e) => {
-      if (e.target === $("qrModal")) closeQrModal();
-    });
-    document.addEventListener("keydown", (e) => {
-      if (e.key === "Escape") closeQrModal();
-    });
-
-    $("btnToggleLog").addEventListener("click", () => $("hostLogDrawer").classList.toggle("hidden"));
-    $("btnRunSelfTest").addEventListener("click", runRulesSelfTest);
-    $("btnStartGame").addEventListener("click", startGame);
-    $("btnToggleLock").addEventListener("click", async () => {
-      if (!roomData.meta) return;
-      await update(ref(db, `rooms/${roomCode}/meta`), { locked: !roomData.meta.locked });
-    });
-    $("btnPauseResume").addEventListener("click", () => togglePause().catch((e) => showAlert(e.message, "bad")));
-    $("btnSkipTurn").addEventListener("click", () => skipTurn().catch((e) => showAlert(e.message, "bad")));
-    $("btnResetGame").addEventListener("click", () => {
-      if (confirm("確定重置目前對局回到大廳？（會保留已加入的小隊）")) {
-        resetToLobby().catch((e) => showAlert(e.message, "bad"));
-      }
-    });
-    $("btnFinishReset").addEventListener("click", () => resetToLobby().catch((e) => showAlert(e.message, "bad")));
-
-    $("btnStuRename").addEventListener("click", async () => {
-      const val = $("stuEditName").value.trim();
-      if (!val || val.length > 20) {
-        showAlert("隊名需為 1 到 20 字。", "warn");
-        return;
-      }
-      try {
-        await set(ref(db, `rooms/${roomCode}/teams/${myTeamId}/name`), val);
-        localStorage.setItem("stl_last_team", JSON.stringify({ roomCode, teamId: myTeamId, teamName: val }));
-        showAlert("已更新小隊名稱。", "ok");
-        setTimeout(clearAlert, 1600);
-      } catch (e) {
-        showAlert(`修改隊名失敗：${e.code || e.message}`, "bad");
-      }
-    });
-    $("btnStuSubmit").addEventListener("click", submitMove);
   </script>
 </body>
 </html>
