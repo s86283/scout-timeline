@@ -1674,2298 +1674,2099 @@
     }
 
     // =========================================================================
-    // [V2 PART 2] 互動狀態、Firebase 連線與休眠省流量引擎
+    // [V2 PART 2] 狀態管理、Firebase 連線與休眠省流量引擎
     // =========================================================================
     let db = null;
-    let roomRefs = {};
-    let isOfflineSleep = false;
-    let turnTimerHandle = null;
-    const roomsData = {};
-    const teacherDrafts = {};
-
-    let localMetaFallback = {};
-    try { localMetaFallback = JSON.parse(localStorage.getItem(FALLBACK_KEY) || "{}"); } catch {}
-    function persistLocalFallback() {
-      try { localStorage.setItem(FALLBACK_KEY, JSON.stringify(localMetaFallback)); } catch {}
-    }
-
-    const SESSION_PLAYER_KEY = "scout_timeline_last_join_v2";
-    function saveLastJoin(info) {
-      try { sessionStorage.setItem(SESSION_PLAYER_KEY, JSON.stringify(info)); } catch {}
-    }
-    function loadLastJoin() {
-      try { return JSON.parse(sessionStorage.getItem(SESSION_PLAYER_KEY) || "null"); } catch { return null; }
-    }
+    const roomRefs = {};
+    let turnTimerInterval = null;
+    let qrModalContext = null; // { type: 'room', rid } | { type: 'teacher' }
+    let detailModalCards = [];
+    let detailModalIndex = 0;
 
     const state = {
-      view: "lock",
       teacherUnlocked: sessionStorage.getItem(UNLOCK_KEY) === "1",
-      pendingTeacherEntry: false,
-      activeRoomId: null,
-      activePlayerId: null,
-      activeQrMode: null,   // "room" | "teacher"
-      activeQrRoomId: null,
-      joinSquad: 1,
-      selectedCard: null,
+      postUnlockView: "home",
+      currentView: "lock",
+      rooms: {},
+      myRoomId: null,
+      myPlayerId: null,
+      myJoinSquad: 1,
+      selectedHandCard: null,
+      submitting: false,
+      wasMyTurn: false,
+      lastTurnKey: "",
+      lastSeenStartedAt: 0,
+      lastTimelineAddedId: null,
       showInlineBoard: false,
       homeForceShowQr: false,
-      squadSortBy: "avg",   // "avg" | "total"
+      homeSquadSort: "avg",      // 'avg' | 'sum'
+      teacherSquadSort: "avg",   // 'avg' | 'sum'
+      inlineSquadSort: "avg",    // 'avg' | 'sum'
+      teacherTab: "rooms",
       cardPreviewThemes: THEME_KEYS.slice(),
-      localFeedback: null,  // { roomId, ok, card, gapHint }
-      wrongHistory: [],     // [{ card, gapHint, roundNum }]
-      lastKnownStatus: null,
-      lastKnownStartedAt: 0,
-      lastWasMyTurn: false,
       soundEnabled: localStorage.getItem(SOUND_KEY) === "1",
-      busy: false,
-      localTurnKey: "",
-      localTurnDeadline: 0,
-      timerAutoFiredKey: "",
-      detailTimelineIds: [],
-      detailIndex: 0
+      sleeping: false,
+      roomsHydrated: {},
+      myWrongLog: {}             // { [rid]: [{ cardId, gapHint, at, isTimeout }] }
     };
 
-    const practice = {
-      open: false,
-      phase: "setup",       // "setup" | "playing" | "done"
-      themes: THEME_KEYS.slice(),
-      countOption: "8",
-      timeline: [],
-      queue: [],
-      index: 0,
-      score: 0,
-      streak: 0,
-      correct: 0,
-      wrong: 0,
-      lastInsertedId: null,
-      pendingNext: false,
-      lastResult: null,
-      history: []
-    };
-
-    function navigateTo(viewName) {
-      state.view = viewName;
-      showView(viewName);
-      updateHeaderUi();
+    function loadLocalThemeFallback() {
+      try { return JSON.parse(localStorage.getItem(FALLBACK_KEY) || "{}"); }
+      catch { return {}; }
     }
-
-    function updateHeaderUi() {
-      const showTeacherBtns = state.teacherUnlocked && (state.view === "home" || state.view === "teacher");
-      ["btn-home", "btn-scores-shortcut", "btn-teacher", "btn-lock"].forEach(id => {
-        const el = $(id);
-        if (el) el.classList.toggle("hidden", !showTeacherBtns);
-      });
-    }
-
-    function getLocalFallbackObj(rid) {
-      const v = localMetaFallback[rid];
-      if (!v) return {};
-      if (Array.isArray(v)) return { themeKeys: v };
-      if (typeof v === "object") return v;
-      return {};
+    function saveLocalThemeFallback(rid, keys) {
+      try {
+        const cur = loadLocalThemeFallback();
+        cur[rid] = normalizeThemeKeys(keys);
+        localStorage.setItem(FALLBACK_KEY, JSON.stringify(cur));
+      } catch {}
     }
 
     function getRoomConfig(rid) {
-      const def = DEFAULT_ROOM_CONFIG[rid];
-      const raw = roomsData[rid]?.config || {};
-      const fb = getLocalFallbackObj(rid);
-      let themeKeys;
-      if (raw.themes && typeof raw.themes === "object") themeKeys = normalizeThemeKeys(raw.themes);
-      else if (fb.themeKeys) themeKeys = normalizeThemeKeys(fb.themeKeys);
-      else if (raw.theme) themeKeys = normalizeThemeKeys(raw.theme);
-      else themeKeys = def.themeKeys.slice();
-
-      const rawTimer = raw.turnSeconds !== undefined ? Number(raw.turnSeconds) : (fb.turnSeconds !== undefined ? Number(fb.turnSeconds) : def.turnSeconds);
-      const turnSeconds = TURN_TIMER_OPTIONS.includes(rawTimer) ? rawTimer : 0;
-      const rawPrec = raw.precisionMode || fb.precisionMode || def.precisionMode || "year";
-      const precisionMode = rawPrec === "exact" ? "exact" : "year";
-
+      const def = DEFAULT_ROOM_CONFIG[rid] || DEFAULT_ROOM_CONFIG.T1;
+      const raw = state.rooms[rid]?.config || {};
+      const localMap = loadLocalThemeFallback();
+      const themeKeys = raw.themes
+        ? normalizeThemeKeys(raw.themes)
+        : (raw.theme ? normalizeThemeKeys(raw.theme) : (localMap[rid] ? normalizeThemeKeys(localMap[rid]) : def.themeKeys.slice()));
       return {
-        mode: (raw.mode === "team" || raw.mode === "solo") ? raw.mode : def.mode,
+        mode: raw.mode === "team" ? "team" : (raw.mode === "solo" ? "solo" : def.mode),
+        title: raw.title || def.title,
         theme: themeKeys.length === 1 ? themeKeys[0] : "all",
         themeKeys,
-        title: String(raw.title || def.title),
-        soloCount: 8,
-        handSize: Math.min(8, Math.max(3, Number(raw.handSize) || def.handSize || 3)),
-        turnSeconds,
-        precisionMode,
-        updatedAt: Number(raw.updatedAt) || 0
+        handSize: Math.max(3, Math.min(8, Number(raw.handSize) || def.handSize || 3)),
+        turnSeconds: TURN_TIMER_OPTIONS.includes(Number(raw.turnSeconds)) ? Number(raw.turnSeconds) : 0,
+        precisionMode: raw.precisionMode === "exact" ? "exact" : "year"
       };
     }
 
-    function buildConfigPayload(cfg, includeV2Extras = true) {
-      const normKeys = normalizeThemeKeys(cfg.themeKeys);
-      const payload = {
-        mode: cfg.mode === "team" ? "team" : "solo",
-        theme: normKeys.length === 1 ? normKeys[0] : "all",
-        title: String(cfg.title || "").trim().slice(0, 32) || "童軍時間線桌次",
-        soloCount: 8,
-        handSize: Math.min(8, Math.max(3, Number(cfg.handSize) || 3)),
-        updatedAt: Number(cfg.updatedAt) || Date.now()
-      };
-      if (includeV2Extras) {
-        const themesObj = {};
-        THEME_KEYS.forEach(k => { themesObj[k] = normKeys.includes(k); });
-        payload.themes = themesObj;
-        payload.turnSeconds = TURN_TIMER_OPTIONS.includes(Number(cfg.turnSeconds)) ? Number(cfg.turnSeconds) : 0;
-        payload.precisionMode = cfg.precisionMode === "exact" ? "exact" : "year";
-      }
-      return payload;
+    function getRoomData(rid) {
+      return state.rooms[rid] || { status: "waiting", config: {}, players: {}, game: {} };
     }
 
-    async function writeRoomConfigResilient(rid, cfg) {
-      ensureFirebaseOnline();
-      const normKeys = normalizeThemeKeys(cfg.themeKeys);
-      localMetaFallback[rid] = {
-        themeKeys: normKeys,
-        turnSeconds: TURN_TIMER_OPTIONS.includes(Number(cfg.turnSeconds)) ? Number(cfg.turnSeconds) : 0,
-        precisionMode: cfg.precisionMode === "exact" ? "exact" : "year"
-      };
-      persistLocalFallback();
+    function getRoomPlayersList(rid) {
+      const playersObj = getRoomData(rid).players || {};
+      return Object.entries(playersObj).map(([id, p]) => ({ id, ...p }));
+    }
 
-      try {
-        await db.ref(`rooms/${rid}/config`).set(buildConfigPayload(cfg, true));
-        return { ok: true, usedFallback: false };
-      } catch (err) {
-        if (String(err?.message || "").toLowerCase().includes("permission")) {
-          // 相容舊版 database.rules.json（未開 turnSeconds / precisionMode 時自動降級寫入）
-          try {
-            const pWithThemes = buildConfigPayload(cfg, false);
-            const themesObj = {};
-            THEME_KEYS.forEach(k => { themesObj[k] = normKeys.includes(k); });
-            pWithThemes.themes = themesObj;
-            await db.ref(`rooms/${rid}/config`).set(pWithThemes);
-            return { ok: true, usedFallback: true };
-          } catch {
-            await db.ref(`rooms/${rid}/config`).set(buildConfigPayload(cfg, false));
-            return { ok: true, usedFallback: true };
-          }
+    function detachAllRoomListeners() {
+      ROOM_IDS.forEach(rid => {
+        if (roomRefs[rid]) {
+          try { roomRefs[rid].off(); } catch {}
+          delete roomRefs[rid];
         }
-        throw err;
+      });
+    }
+
+    function stopTurnTimer() {
+      if (turnTimerInterval) {
+        clearInterval(turnTimerInterval);
+        turnTimerInterval = null;
       }
     }
 
-    async function updateRootResilient(updates, optionalKeys = []) {
-      ensureFirebaseOnline();
-      try {
-        await db.ref().update(updates);
-        return { ok: true, stripped: false };
-      } catch (err) {
-        if (optionalKeys.length && String(err?.message || "").toLowerCase().includes("permission")) {
-          const clean = {};
-          Object.keys(updates).forEach(k => {
-            if (!optionalKeys.some(opt => k.endsWith("/" + opt))) clean[k] = updates[k];
-          });
-          await db.ref().update(clean);
-          return { ok: true, stripped: true };
+    function enterSleepMode(summaryHtml = "") {
+      if (state.sleeping) return;
+      state.sleeping = true;
+      stopTurnTimer();
+      closeCardDetailModal();
+      closeReviewModal();
+      closeQrModal();
+      closePractice(false);
+      detachAllRoomListeners();
+      try { if (db) db.goOffline(); } catch {}
+
+      const box = $("ended-summary-box");
+      if (box) {
+        if (summaryHtml) {
+          box.innerHTML = summaryHtml;
+          box.classList.remove("hidden");
+        } else {
+          box.classList.add("hidden");
         }
-        throw err;
       }
-    }
-
-    function isSleepGame(game) {
-      if (!game || game.status !== "ended") return false;
-      return game.sleepMode === true || String(game.winner || "").includes("休眠省流量");
+      state.currentView = "ended";
+      showView("ended");
+      updateHeaderUi();
     }
 
     function initFirebase() {
-      try {
-        if (!firebase.apps.length) firebase.initializeApp(FIREBASE_CONFIG);
-        db = firebase.database();
-        attachRoomListeners();
-        return true;
-      } catch (e) {
-        showBanner("Firebase 初始化失敗：" + e.message, "err");
-        return false;
+      if (!window.firebase) {
+        showBanner("⚠️ Firebase SDK 載入失敗，請確認網路連線。", "err");
+        return;
       }
+      if (!firebase.apps.length) {
+        firebase.initializeApp(FIREBASE_CONFIG);
+      }
+      db = firebase.database();
+      state.sleeping = false;
+      try { db.goOnline(); } catch {}
+      attachRoomListeners();
     }
 
     function attachRoomListeners() {
       if (!db) return;
-      detachRoomListeners();
-      isOfflineSleep = false;
-      try { db.goOnline(); } catch {}
+      detachAllRoomListeners();
       ROOM_IDS.forEach(rid => {
         const ref = db.ref(`rooms/${rid}`);
         roomRefs[rid] = ref;
         ref.on("value", snap => {
-          roomsData[rid] = snap.val() || {};
-          onRoomUpdate(rid);
+          state.rooms[rid] = snap.val() || { status: "waiting", config: {}, players: {}, game: {} };
+          state.roomsHydrated[rid] = true;
+          onRoomDataUpdated(rid);
         }, err => {
-          showBanner(`讀取 ${rid} 資料失敗：${err.message}`, "err");
+          console.error(`[RTDB ${rid}]`, err);
+          showBanner(`⚠️ 讀取 ${rid} 資料失敗（${err.code || err.message}），請確認 database.rules.json 已更新。`, "err");
         });
       });
     }
 
-    function detachRoomListeners() {
-      Object.values(roomRefs).forEach(ref => {
-        try { ref.off(); } catch {}
-      });
-      roomRefs = {};
-    }
+    function onRoomDataUpdated(rid) {
+      if (state.sleeping) return;
 
-    function ensureFirebaseOnline() {
-      if (!db) initFirebase();
-      if (isOfflineSleep) {
-        attachRoomListeners();
-      }
-    }
-
-    function enterClientSleepMode() {
-      if (isOfflineSleep) return;
-      isOfflineSleep = true;
-      detachRoomListeners();
-      try { db && db.goOffline(); } catch {}
-      stopTurnTimerLoop();
-      closeCardDetailModal();
-      closeReviewModal();
-      closeQrModal();
-
-      const sumBox = $("ended-summary-box");
-      if (sumBox) {
-        let html = "";
-        if (state.activeRoomId && state.activePlayerId) {
-          const me = roomsData[state.activeRoomId]?.players?.[state.activePlayerId];
-          if (me) {
-            html = `<strong>你的本節課成績（${esc(state.activeRoomId)}）：</strong>${esc(formatPlayerLabel(me))}｜總分 <strong>${me.score || 0} 分</strong>｜答對 ${me.correct || 0}／答錯 ${me.wrong || 0}（正確率 ${accuracyText(me)}）`;
-          }
-        } else {
-          const totalPlayers = ROOM_IDS.reduce((acc, r) => acc + Object.keys(roomsData[r]?.players || {}).length, 0);
-          html = `<strong>本節課總計：</strong>共 ${totalPlayers} 位玩家／小隊參與。投影端已斷開即時監聽以節省雲端流量。`;
-        }
-        if (html) {
-          sumBox.innerHTML = html;
-          sumBox.classList.remove("hidden");
-        } else {
-          sumBox.classList.add("hidden");
-        }
-      }
-      navigateTo("ended");
-    }
-
-    function onRoomUpdate(rid) {
-      const game = roomsData[rid]?.game || {};
-      const allRoomsSleeping = ROOM_IDS.every(r => isSleepGame(roomsData[r]?.game));
-
-      // 學生端與投影端收到休眠指令 → 主動 .off() + goOffline() 進入靜態結束畫面
-      if (state.view !== "teacher") {
-        if (allRoomsSleeping || (state.activeRoomId === rid && isSleepGame(game))) {
-          enterClientSleepMode();
+      // 1. 學生端收到所屬桌次 status === 'ended' → 主動休眠斷線
+      if ((state.currentView === "play" || state.currentView === "join") && state.myRoomId === rid) {
+        const room = getRoomData(rid);
+        if (room.status === "ended") {
+          const me = state.myPlayerId ? room.players?.[state.myPlayerId] : null;
+          const summary = me
+            ? `<strong>${esc(formatPlayerLabel(me))}</strong>｜本堂累計 <strong>${Number(me.score) || 0} 分</strong>（答對 ${Number(me.correct) || 0}／答錯 ${Number(me.wrong) || 0}，正確率 ${accuracyText(me)}）`
+            : `<strong>${esc(getRoomConfig(rid).title)}</strong> 已結束課程。`;
+          enterSleepMode(summary);
           return;
         }
       }
 
-      if (state.view === "home") renderHomeView();
-      if (state.view === "teacher" && state.teacherUnlocked) {
-        updateTeacherRoomLiveCard(rid);
-        if (!$("t-tab-scores").classList.contains("hidden")) renderTeacherScores();
-      }
-      if (state.activeQrMode === "room" && state.activeQrRoomId === rid && !$("qr-modal").classList.contains("hidden")) {
-        refreshRoomQrMeta(rid);
-      }
-      if (state.activeRoomId === rid) {
-        if (state.view === "join") renderJoinMeta(rid);
-        if (state.view === "play") {
-          const curStatus = game.status || "lobby";
-          const curStartedAt = Number(game.startedAt) || 0;
-          const startedNewMatch =
-            (state.lastKnownStatus !== "playing" && curStatus === "playing") ||
-            (curStatus === "playing" && curStartedAt > 0 && curStartedAt !== state.lastKnownStartedAt);
-          if (startedNewMatch) {
-            state.selectedCard = null;
-            state.localFeedback = null;
-            state.wrongHistory = [];
-            state.lastWasMyTurn = false;
-            state.timerAutoFiredKey = "";
-            if (practice.open) closePractice(true);
-          }
-          state.lastKnownStatus = curStatus;
-          state.lastKnownStartedAt = curStartedAt;
-          renderPlayView();
+      // 2. 投影首頁偵測四桌皆為 ended → 自動進入休眠畫面省流量
+      if (state.currentView === "home" && ROOM_IDS.every(id => state.roomsHydrated[id])) {
+        const allEnded = ROOM_IDS.every(id => getRoomData(id).status === "ended");
+        if (allEnded) {
+          const totalPlayers = ROOM_IDS.reduce((sum, id) => sum + getRoomPlayersList(id).length, 0);
+          enterSleepMode(`所有桌次（T1～T4，共 ${totalPlayers} 筆參賽紀錄）已由教師切換為休眠省流量模式。若要開啟新課程，請點下方「重新載入入口」並由教師控台開局。`);
+          return;
         }
       }
+
+      // 3. 依目前畫面局部重繪
+      if (state.currentView === "home") renderHomeView();
+      if (state.currentView === "join" && state.myRoomId === rid) renderJoinView(rid);
+      if (state.currentView === "play" && state.myRoomId === rid) renderPlayView();
+      if (state.currentView === "teacher") renderTeacherView();
+      if (qrModalContext?.type === "room" && qrModalContext.rid === rid) updateRoomQrModalMeta(rid);
     }
 
     // =========================================================================
-    // [2] URL 路由解析與密碼鎖／導覽列事件
+    // [V2 PART 2] Header、解鎖驗證與導覽
     // =========================================================================
-    function openHomeView() {
-      if (!state.teacherUnlocked) { navigateTo("lock"); return; }
-      showBanner("");
-      renderHomeView();
-      navigateTo("home");
+    function updateHeaderUi() {
+      const unlocked = state.teacherUnlocked && !state.sleeping;
+      const inStudent = state.currentView === "join" || state.currentView === "play";
+      const showNav = unlocked && !inStudent;
+      $("btn-home")?.classList.toggle("hidden", !showNav);
+      $("btn-scores-shortcut")?.classList.toggle("hidden", !showNav);
+      $("btn-teacher")?.classList.toggle("hidden", !showNav);
+      $("btn-lock")?.classList.toggle("hidden", !showNav);
+      $("btn-cancel-join")?.classList.toggle("hidden", !unlocked);
     }
 
-    function openTeacherView(tabName = "rooms") {
-      if (!state.teacherUnlocked) {
-        state.pendingTeacherEntry = true;
-        navigateTo("lock");
+    function setActiveView(name) {
+      state.currentView = name;
+      showView(name);
+      updateHeaderUi();
+    }
+
+    function unlockTeacher() {
+      const input = $("lock-pwd-input");
+      const errEl = $("lock-pwd-error");
+      if (!input) return;
+      if (input.value.trim() !== TEACHER_PWD) {
+        errEl?.classList.remove("hidden");
+        input.focus();
+        input.select();
         return;
       }
-      showBanner("");
-      navigateTo("teacher");
-      switchTeacherTab(tabName);
-    }
+      errEl?.classList.add("hidden");
+      input.value = "";
+      state.teacherUnlocked = true;
+      sessionStorage.setItem(UNLOCK_KEY, "1");
+      if (state.sleeping) initFirebase();
 
-    function lockTeacherSession() {
-      sessionStorage.removeItem(UNLOCK_KEY);
-      state.teacherUnlocked = false;
-      state.pendingTeacherEntry = false;
-      closeQrModal();
-      showBanner("");
-      navigateTo("lock");
-    }
-
-    $("lock-pwd-toggle").addEventListener("click", () => {
-      const input = $("lock-pwd-input");
-      input.type = input.type === "password" ? "text" : "password";
-    });
-    $("lock-pwd-input").addEventListener("keydown", e => {
-      if (e.key === "Enter") $("lock-submit").click();
-    });
-    $("lock-submit").addEventListener("click", () => {
-      const val = $("lock-pwd-input").value;
-      if (val === TEACHER_PWD) {
-        state.teacherUnlocked = true;
-        sessionStorage.setItem(UNLOCK_KEY, "1");
-        $("lock-pwd-error").classList.add("hidden");
-        $("lock-pwd-input").value = "";
-        showBanner("");
-        if (state.pendingTeacherEntry) {
-          state.pendingTeacherEntry = false;
-          openTeacherView("rooms");
-        } else {
-          openHomeView();
-        }
+      if (state.postUnlockView === "teacher") {
+        openTeacherView("rooms");
       } else {
-        $("lock-pwd-error").classList.remove("hidden");
-        $("lock-pwd-input").focus();
+        setActiveView("home");
+        renderHomeView();
       }
-    });
-    $("btn-lock-teacher-qr").addEventListener("click", openTeacherQrModal);
-    $("btn-home").addEventListener("click", openHomeView);
-    $("btn-scores-shortcut").addEventListener("click", () => openTeacherView("scores"));
-    $("btn-teacher").addEventListener("click", () => openTeacherView("rooms"));
-    $("btn-lock").addEventListener("click", lockTeacherSession);
-    $("btn-teacher-logout").addEventListener("click", lockTeacherSession);
-    $("btn-teacher-qr-share").addEventListener("click", openTeacherQrModal);
+    }
 
-    // 靜態結束頁按鈕（休眠後仍可離線練習或重新開啟入口）
-    $("btn-ended-practice").addEventListener("click", () => openPractice());
-    $("btn-ended-reopen").addEventListener("click", () => { location.href = getBaseUrl(); });
+    function lockTeacher() {
+      state.teacherUnlocked = false;
+      sessionStorage.removeItem(UNLOCK_KEY);
+      state.postUnlockView = "home";
+      setActiveView("lock");
+      setTimeout(() => $("lock-pwd-input")?.focus(), 50);
+    }
+
+    function openTeacherView(tab = "rooms") {
+      if (!state.teacherUnlocked) {
+        state.postUnlockView = "teacher";
+        setActiveView("lock");
+        return;
+      }
+      if (state.sleeping) initFirebase();
+      state.teacherTab = tab;
+      setActiveView("teacher");
+      switchTeacherTab(tab);
+      renderTeacherView();
+    }
 
     // =========================================================================
-    // [3] 共用排行榜統計、F1 投影主畫面與 CSV 匯出
+    // [V2 PART 2] 投影主畫面（開賽自動收合 QR ＋ F1 賽車風格即時排行）
     // =========================================================================
-    window.setSquadSort = function (mode) {
-      if (mode !== "avg" && mode !== "total") return;
-      state.squadSortBy = mode;
-      if (state.view === "home") renderHomeView();
-      if (state.view === "play") renderPlayView();
-      if (state.view === "teacher" && !$("t-tab-scores").classList.contains("hidden")) renderTeacherScores();
-    };
-
-    function buildSquadStats(players, sortBy = state.squadSortBy) {
-      const map = {
-        1: { squad: 1, count: 0, score: 0, correct: 0, wrong: 0 },
-        2: { squad: 2, count: 0, score: 0, correct: 0, wrong: 0 },
-        3: { squad: 3, count: 0, score: 0, correct: 0, wrong: 0 },
-        4: { squad: 4, count: 0, score: 0, correct: 0, wrong: 0 }
-      };
-      players.forEach(p => {
+    function computeSquadStats(playersList, sortMode = "avg") {
+      const map = { 1: [], 2: [], 3: [], 4: [] };
+      playersList.forEach(p => {
         const sq = Number(p.squad);
-        if (!map[sq]) return;
-        map[sq].count++;
-        map[sq].score += Number(p.score) || 0;
-        map[sq].correct += Number(p.correct) || 0;
-        map[sq].wrong += Number(p.wrong) || 0;
+        if (map[sq]) map[sq].push(p);
       });
-      return Object.values(map).map(s => {
-        const tot = s.correct + s.wrong;
-        const avgNum = s.count > 0 ? s.score / s.count : 0;
-        return {
-          ...s,
-          avgNum,
-          avg: s.count > 0 ? avgNum.toFixed(1) : "0.0",
-          acc: tot > 0 ? Math.round((s.correct / tot) * 100) + "%" : "—"
-        };
-      }).sort((a, b) => {
-        if (sortBy === "avg") {
-          const ha = a.count > 0 ? 1 : 0, hb = b.count > 0 ? 1 : 0;
-          if (ha !== hb) return hb - ha;
-          return (b.avgNum - a.avgNum) || (b.score - a.score) || (b.correct - a.correct) || (a.squad - b.squad);
-        }
-        return (b.score - a.score) || (b.avgNum - a.avgNum) || (b.correct - a.correct) || (a.squad - b.squad);
+      const rows = [1, 2, 3, 4].map(sq => {
+        const list = map[sq];
+        const count = list.length;
+        const sum = list.reduce((s, p) => s + (Number(p.score) || 0), 0);
+        const avg = count > 0 ? +(sum / count).toFixed(1) : 0;
+        const correct = list.reduce((s, p) => s + (Number(p.correct) || 0), 0);
+        const wrong = list.reduce((s, p) => s + (Number(p.wrong) || 0), 0);
+        const acc = (correct + wrong) > 0 ? Math.round((correct / (correct + wrong)) * 100) : 0;
+        return { squad: sq, count, sum, avg, acc };
+      }).filter(r => r.count > 0);
+
+      rows.sort((a, b) => {
+        if (sortMode === "sum") return (b.sum - a.sum) || (b.avg - a.avg) || (b.acc - a.acc);
+        return (b.avg - a.avg) || (b.sum - a.sum) || (b.acc - a.acc);
       });
+      return rows;
     }
 
-    function renderSquadSortToggleHtml() {
-      return `<div class="sort-toggle">
-        <button type="button" class="preset-chip${state.squadSortBy === "avg" ? " active" : ""}" onclick="setSquadSort('avg')">均分排（預設）</button>
-        <button type="button" class="preset-chip${state.squadSortBy === "total" ? " active" : ""}" onclick="setSquadSort('total')">總分排</button>
-      </div>`;
-    }
-
-    function renderSquadBarsHtml(stats, unit = "人") {
-      const metric = s => state.squadSortBy === "avg" ? s.avgNum : s.score;
-      const maxVal = Math.max(1, ...stats.map(metric));
-      return stats.map((s, idx) => {
-        const val = metric(s);
-        const pct = Math.max(val > 0 ? 6 : 0, Math.round((val / maxVal) * 100));
-        const medal = val > 0 ? (idx === 0 ? "🥇 " : idx === 1 ? "🥈 " : idx === 2 ? "🥉 " : "") : "";
-        const sqTextColor = s.squad === 3 ? "#854d0e" : SQUAD_COLORS[s.squad];
-        return `<div class="bar-row">
-          <div class="bar-label" style="color:${sqTextColor}">${medal}${SQUAD_NAMES[s.squad]}</div>
-          <div class="bar-track"><div class="bar-fill" style="width:${pct}%;background:${SQUAD_COLORS[s.squad]}"></div></div>
-          <div class="bar-val">${state.squadSortBy === "avg" ? `均 ${s.avg}｜總 ${s.score}` : `總 ${s.score}｜均 ${s.avg}`}（${s.count}${unit}・${s.acc}）</div>
-        </div>`;
-      }).join("");
-    }
-
-    function renderRoomBoardsHtml(rid, myPid = null) {
-      const cfg = getRoomConfig(rid);
-      const isSolo = cfg.mode === "solo";
-      const unit = isSolo ? "人" : "隊";
-      const players = Object.values(roomsData[rid]?.players || {});
-      const ranked = players.slice().sort(compareByRanking);
-      const sqStats = buildSquadStats(players, state.squadSortBy);
-      const sqCard = `<div class="card">
-        <div class="sort-bar-head">
-          <h3 style="margin:0">🏅 本桌小隊排行</h3>
-          ${renderSquadSortToggleHtml()}
-        </div>
-        ${renderSquadBarsHtml(sqStats, unit)}
-      </div>`;
-      const plCard = `<div class="card">
-        <h3>${isSolo ? "🎯 本桌個人成績排行" : "🤝 本桌小隊成績明細"}</h3>
-        <div class="tbl-scroll"><table>
-          <thead><tr><th>名次</th><th>小隊</th><th>座號</th><th>${isSolo ? "姓名" : "隊名"}</th><th>分數</th><th>剩餘</th><th>對/錯（正確率）</th><th>狀態</th></tr></thead>
-          <tbody>${ranked.map((p, i) => `
-            <tr${p.id === myPid ? ' style="background:#fffbeb;font-weight:700"' : ""}>
-              <td>${i === 0 ? "🥇" : i === 1 ? "🥈" : i === 2 ? "🥉" : i + 1}</td>
-              <td><span class="pill squad-tag-${p.squad}">${SQUAD_NAMES[p.squad]}</span></td>
-              <td>${p.seatNo || "—"}</td>
-              <td>${(isSolo && !hasCustomName(p)) ? '<span class="muted">未填</span>' : `<strong>${esc(p.name)}</strong>`}</td>
-              <td><strong>${p.score || 0}</strong></td>
-              <td>${toArr(p.hand).length} 張</td>
-              <td>${p.correct || 0}/${p.wrong || 0}（${accuracyText(p)}）</td>
-              <td>${p.finished ? "✅ " + fmtSec(p.finishMs) : "進行中"}</td>
-            </tr>`).join("") || '<tr><td colspan="8" class="muted">尚無參賽紀錄</td></tr>'}
-          </tbody>
-        </table></div>
-      </div>`;
-      return sqCard + plCard;
+    function getAllPlayersGrouped() {
+      const solo = [], team = [], all = [];
+      ROOM_IDS.forEach(rid => {
+        const cfg = getRoomConfig(rid);
+        const room = getRoomData(rid);
+        getRoomPlayersList(rid).forEach(p => {
+          const handLen = toArr(p.hand).length;
+          const rec = { ...p, roomId: rid, roomTitle: cfg.title, mode: cfg.mode, roomStatus: room.status || "waiting", handLen };
+          all.push(rec);
+          if (cfg.mode === "team" || String(p.id).startsWith("team_")) team.push(rec);
+          else solo.push(rec);
+        });
+      });
+      return { solo, team, all };
     }
 
     function renderHomeView() {
-      const anyPlaying = ROOM_IDS.some(rid => roomsData[rid]?.game?.status === "playing");
-      const anyLiveOrEnded = ROOM_IDS.some(rid => {
-        const st = roomsData[rid]?.game?.status;
-        return st === "playing" || st === "ended";
-      });
+      const anyPlaying = ROOM_IDS.some(rid => getRoomData(rid).status === "playing");
+      const anyFinished = ROOM_IDS.some(rid => getRoomData(rid).status === "finished");
+      const { solo, team, all } = getAllPlayersGrouped();
+      const showLiveMode = anyPlaying || (anyFinished && all.length > 0);
 
-      $("home-live-badge").classList.toggle("hidden", !anyPlaying);
-      $("home-heading").textContent = anyPlaying
-        ? "🏎️ 投影主畫面｜即時戰況直播"
-        : (anyLiveOrEnded ? "🏁 投影主畫面｜本輪賽果總覽" : "投影主畫面｜點擊各桌展開 QR 碼");
-      $("home-subheading").textContent = anyLiveOrEnded
-        ? "各桌已開賽，自動切換為 F1 即時排行；遲到學生可點「顯示／收合 QR 桌卡」補掃。"
-        : "各隊就位後點擊桌卡展開 QR 碼；開賽後畫面會自動收合桌卡並切換為 F1 即時排行。";
+      $("home-live-badge")?.classList.toggle("hidden", !anyPlaying);
+      $("home-live-room-strip")?.classList.toggle("hidden", !showLiveMode);
+      $("home-f1-board")?.classList.toggle("hidden", !showLiveMode);
 
-      // 開賽後自動收合大型 QR 桌卡，除非教師手動展開補掃
-      const showBigTiles = !anyLiveOrEnded || state.homeForceShowQr;
-      $("home-tables-wrap").classList.toggle("hidden", !showBigTiles);
-      $("btn-home-toggle-qr").classList.toggle("hidden", !anyLiveOrEnded);
-      $("btn-home-toggle-qr").textContent = state.homeForceShowQr ? "🔼 收合 QR 桌卡" : "📲 展開 QR 桌卡（補掃）";
+      const toggleQrBtn = $("btn-home-toggle-qr");
+      if (toggleQrBtn) {
+        toggleQrBtn.classList.toggle("hidden", !showLiveMode);
+        toggleQrBtn.textContent = state.homeForceShowQr ? "🙈 收合 QR 桌卡" : "📲 展開 QR 桌卡";
+      }
 
-      if (showBigTiles) {
-        $("home-tables").innerHTML = ROOM_IDS.map(rid => {
+      const showQrTiles = !showLiveMode || state.homeForceShowQr;
+      $("home-tables-wrap")?.classList.toggle("hidden", !showQrTiles);
+      $("home-heading").textContent = showLiveMode
+        ? "🏎️ 教室投影直播｜各桌即時戰況與 F1 排行"
+        : "投影主畫面｜點擊各桌展開 QR 碼";
+      $("home-subheading").textContent = showLiveMode
+        ? "競賽進行中已自動收合 QR 桌卡；若需遲到學生補掃，可點右側「📲 展開 QR 桌卡」。"
+        : "各隊就位後點擊桌卡展開 QR 碼；開賽後畫面會自動切換為 F1 即時排行。";
+
+      // Pre-game QR Table Cards
+      const grid = $("home-tables");
+      if (grid) {
+        grid.innerHTML = ROOM_IDS.map(rid => {
           const cfg = getRoomConfig(rid);
-          const game = roomsData[rid]?.game || {};
-          const pCount = Object.keys(roomsData[rid]?.players || {}).length;
-          const st = game.status || "lobby";
-          const stLabel = st === "playing" ? (game.isTiebreak ? "⚔️ 加賽中" : `🟢 第 ${game.roundNum || 1} 輪`) : (st === "ended" ? "🏁 已結束" : "⏳ 等待加入");
-          const stCls = st === "playing" ? "ok" : (st === "ended" ? "amber" : "");
-          const modeLabel = cfg.mode === "solo" ? "🎯 個人賽" : "🤝 小隊賽";
-          const timerTag = cfg.turnSeconds > 0 ? `<span class="pill indigo">⏱ ${cfg.turnSeconds}s</span>` : "";
-          return `<div class="table-tile" onclick="openRoomQrModal('${rid}')">
-            <div style="display:flex;justify-content:space-between;align-items:center;gap:6px">
-              <span class="tile-id">${rid}</span>
-              <span class="pill ${stCls}">${stLabel}</span>
-            </div>
-            <div class="tile-title">${esc(cfg.title)}</div>
-            <div class="theme-pills">${renderThemePillsHtml(cfg.themeKeys)}</div>
-            <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">
-              <span class="pill amber">${modeLabel}</span>
-              ${timerTag}
-              <span class="tiny">👥 已加入 <strong>${pCount}</strong> ${cfg.mode === "solo" ? "人" : "隊"}</span>
-            </div>
-            <div class="tile-footer-actions">
-              <span style="font-size:0.84rem;font-weight:800;color:var(--pine)">📱 點擊展開 QR 碼</span>
-              <button type="button" class="link-btn" onclick="event.stopPropagation();openTeacherView('rooms')">⚙️ 設定</button>
-            </div>
-          </div>`;
+          const room = getRoomData(rid);
+          const count = getRoomPlayersList(rid).length;
+          const st = room.status || "waiting";
+          const stBadge = st === "playing"
+            ? `<span class="pill ok">進行中</span>`
+            : (st === "finished" ? `<span class="pill indigo">已結算</span>`
+              : (st === "ended" ? `<span class="pill err">已休眠</span>` : `<span class="pill amber">等待加入</span>`));
+          return `
+            <div class="table-tile" data-open-qr="${rid}">
+              <div style="display:flex;justify-content:space-between;align-items:center">
+                <span class="tile-id">${rid}</span>
+                ${stBadge}
+              </div>
+              <div class="tile-title">${esc(cfg.title)}</div>
+              <div class="theme-pills">${renderThemePillsHtml(cfg.themeKeys)}</div>
+              <div class="tile-footer-actions">
+                <span class="pill ${cfg.mode === "team" ? "indigo" : "teal"}">${cfg.mode === "team" ? "小隊賽" : "個人賽"}｜${count} ${cfg.mode === "team" ? "隊" : "人"}</span>
+                <button type="button" class="link-btn" data-direct-join="${rid}">直接入桌 ↗</button>
+              </div>
+            </div>`;
+        }).join("");
+
+        grid.querySelectorAll("[data-open-qr]").forEach(el => {
+          el.addEventListener("click", e => {
+            if (e.target.closest("[data-direct-join]")) return;
+            openRoomQrModal(el.dataset.openQr);
+          });
+        });
+        grid.querySelectorAll("[data-direct-join]").forEach(btn => {
+          btn.addEventListener("click", e => {
+            e.stopPropagation();
+            openJoin(btn.dataset.directJoin);
+          });
+        });
+      }
+
+      if (!showLiveMode) return;
+
+      // Mini Room Scorecards Strip
+      const strip = $("home-live-room-strip");
+      if (strip) {
+        strip.innerHTML = ROOM_IDS.map(rid => {
+          const cfg = getRoomConfig(rid);
+          const room = getRoomData(rid);
+          const g = room.game || {};
+          const players = getRoomPlayersList(rid);
+          const tlLen = toArr(g.timeline).length;
+          const curId = toArr(g.turnOrder)[Number(g.turnIndex) || 0];
+          const curP = curId ? room.players?.[curId] : null;
+          const stText = room.status === "playing"
+            ? (g.isTiebreak ? `🔥 加賽 R${g.roundNum || 1}` : `第 ${g.roundNum || 1} 輪`)
+            : (room.status === "finished" ? "🏆 已結算" : "等待中");
+          return `
+            <div class="f1-mini-tile">
+              <div class="mt-top">
+                <strong>${rid}｜${esc(cfg.mode === "team" ? "小隊" : "個人")}</strong>
+                <span class="pill ${room.status === "playing" ? "ok" : "amber"}">${stText}</span>
+              </div>
+              <div class="tiny" style="margin-bottom:4px">${esc(formatThemeLabel(cfg.themeKeys))}</div>
+              <div class="tiny">時間線 <strong>${tlLen}</strong> 張｜參賽 <strong>${players.length}</strong></div>
+              <div class="tiny" style="color:var(--pine-dark);font-weight:700;margin-top:2px">
+                ${room.status === "playing" && curP ? `輪到：${esc(shortPlayerLabel(curP))}` : (room.status === "finished" ? "本桌已完成" : "尚未開始")}
+              </div>
+            </div>`;
         }).join("");
       }
 
-      // 迷你桌況列與 F1 排行塔
-      $("home-live-room-strip").classList.toggle("hidden", !anyLiveOrEnded);
-      $("home-f1-board").classList.toggle("hidden", !anyLiveOrEnded);
-      if (!anyLiveOrEnded) return;
-
-      $("home-live-room-strip").innerHTML = ROOM_IDS.map(rid => {
-        const cfg = getRoomConfig(rid);
-        const game = roomsData[rid]?.game || {};
-        const players = Object.values(roomsData[rid]?.players || {});
-        const top = players.slice().sort(compareByRanking)[0];
-        const st = game.status || "lobby";
-        const stText = st === "playing" ? (game.isTiebreak ? `⚔️ 加賽 R${game.roundNum || 2}` : `🟢 第 ${game.roundNum || 1} 輪`) : (st === "ended" ? "🏁 結算" : "⏳ 等待");
-        return `<div class="f1-mini-tile">
-          <div class="mt-top">
-            <strong>${rid}｜${cfg.mode === "solo" ? "個人" : "小隊"}</strong>
-            <span class="pill ${st === "playing" ? "ok" : (st === "ended" ? "amber" : "")}">${stText}</span>
-          </div>
-          <div class="tiny" style="margin-bottom:4px">人數 ${players.length}｜時間軸 ${toArr(game.timeline).length} 張</div>
-          <div style="display:flex;justify-content:space-between;align-items:center;gap:6px">
-            <span class="tiny" style="font-weight:800;color:var(--pine-dark);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">
-              領先：${top ? `${esc(shortPlayerLabel(top))}（${top.score || 0}分）` : "—"}
-            </span>
-            <button type="button" class="btn btn-subtle btn-sm" style="padding:3px 7px;font-size:0.74rem" onclick="openRoomQrModal('${rid}')">QR</button>
-          </div>
-        </div>`;
-      }).join("");
-
-      const allPlayers = [];
-      const soloPlayers = [];
-      const teamPlayers = [];
-      ROOM_IDS.forEach(rid => {
-        const cfg = getRoomConfig(rid);
-        const g = roomsData[rid]?.game || {};
-        Object.values(roomsData[rid]?.players || {}).forEach(p => {
-          const item = {
-            ...p,
-            roomId: rid,
-            mode: cfg.mode,
-            roomStatus: g.status || "lobby",
-            isCurrentTurn: g.status === "playing" && g.currentTurn === p.id
-          };
-          allPlayers.push(item);
-          if (cfg.mode === "solo") soloPlayers.push(item);
-          else teamPlayers.push(item);
+      // F1 Sort Buttons
+      const sortWrap = $("home-f1-sort-wrap");
+      if (sortWrap) {
+        sortWrap.innerHTML = `
+          <button type="button" class="preset-chip ${state.homeSquadSort === "avg" ? "active" : ""}" data-f1-sort="avg">按小隊平均分（預設）</button>
+          <button type="button" class="preset-chip ${state.homeSquadSort === "sum" ? "active" : ""}" data-f1-sort="sum">按小隊總分</button>`;
+        sortWrap.querySelectorAll("[data-f1-sort]").forEach(btn => {
+          btn.addEventListener("click", () => {
+            state.homeSquadSort = btn.dataset.f1Sort;
+            renderHomeView();
+          });
         });
-      });
-
-      $("home-f1-sort-wrap").innerHTML = renderSquadSortToggleHtml();
-
-      const buildF1SquadBlock = (title, list, unit) => {
-        const stats = buildSquadStats(list, state.squadSortBy);
-        return `<div style="margin-bottom:10px">
-          <div style="font-size:0.8rem;color:#94a3b8;font-weight:800;margin-bottom:5px">${title}</div>
-          ${stats.map((s, idx) => {
-            const podCls = idx === 0 && s.count > 0 ? " podium-1" : (idx === 1 && s.count > 0 ? " podium-2" : (idx === 2 && s.count > 0 ? " podium-3" : ""));
-            return `<div class="f1-row${podCls}">
-              <div class="f1-pos">${idx === 0 ? "🥇" : idx === 1 ? "🥈" : idx === 2 ? "🥉" : idx + 1}</div>
-              <div class="f1-stripe sq-${s.squad}"></div>
-              <div class="f1-name">${SQUAD_NAMES[s.squad]}<span class="f1-sub">${s.count}${unit}・正確率 ${s.acc}</span></div>
-              <div class="f1-metric f1-hide-sm">總分 ${s.score}</div>
-              <div class="f1-metric f1-hide-sm">均分 ${s.avg}</div>
-              <div class="f1-score">${state.squadSortBy === "avg" ? `均 ${s.avg}` : `${s.score} 分`}</div>
-            </div>`;
-          }).join("")}
-        </div>`;
-      };
-
-      let sqBlocks = "";
-      if (soloPlayers.length > 0 && teamPlayers.length > 0) {
-        sqBlocks = buildF1SquadBlock("🏅 小隊戰況（個人賽桌）", soloPlayers, "人") + buildF1SquadBlock("🤝 小隊戰況（小隊賽桌）", teamPlayers, "隊");
-      } else if (teamPlayers.length > 0) {
-        sqBlocks = buildF1SquadBlock("🤝 小隊總排行", teamPlayers, "隊");
-      } else {
-        sqBlocks = buildF1SquadBlock("🏅 小隊總排行", soloPlayers, "人");
       }
-      $("home-f1-squad-list").innerHTML = sqBlocks;
 
-      const ranked = allPlayers.slice().sort(compareByRanking);
-      $("home-f1-player-list").innerHTML = `<div style="font-size:0.8rem;color:#94a3b8;font-weight:800;margin-bottom:6px">🏁 跨桌選手即時排行塔（共 ${ranked.length} 位／隊）</div>` +
-        (ranked.length ? ranked.map((p, idx) => {
-          const podCls = idx === 0 ? " podium-1" : (idx === 1 ? " podium-2" : (idx === 2 ? " podium-3" : ""));
-          const leftCnt = toArr(p.hand).length;
-          const stBadge = p.finished ? "✅ 完成" : (p.isCurrentTurn ? "▶ 出牌中" : (p.roomStatus === "playing" ? "進行中" : "待機"));
-          const dispName = p.mode === "team"
-            ? esc(p.name || `第 ${p.squad} 隊`)
-            : (hasCustomName(p) ? `${p.seatNo}號 ${esc(p.name)}` : `${p.seatNo || "—"} 號`);
-          return `<div class="f1-row${podCls}">
-            <div class="f1-pos">${idx + 1}</div>
-            <div class="f1-stripe sq-${p.squad}"></div>
-            <div class="f1-name">${dispName}<span class="f1-sub">${p.roomId}・${SQUAD_NAMES[p.squad]}</span></div>
-            <div class="f1-metric f1-hide-sm">剩 ${leftCnt} 張</div>
-            <div class="f1-metric f1-hide-sm">${p.correct || 0}/${p.wrong || 0}（${accuracyText(p)}）｜${stBadge}</div>
-            <div class="f1-score">${p.score || 0} 分</div>
-          </div>`;
-        }).join("") : '<div style="color:#94a3b8;font-size:0.88rem;padding:8px 0">尚無參賽紀錄</div>');
-    }
+      // F1 Squad Ranking (split solo vs team if mixed)
+      const sqWrap = $("home-f1-squad-list");
+      if (sqWrap) {
+        const blocks = [];
+        const renderF1SquadBlock = (title, list) => {
+          const rows = computeSquadStats(list, state.homeSquadSort);
+          if (!rows.length) return "";
+          return `
+            <div style="margin-bottom:10px">
+              <div style="font-size:0.82rem;color:#cbd5e1;font-weight:700;margin-bottom:6px">${esc(title)}</div>
+              ${rows.map((r, i) => `
+                <div class="f1-row ${i < 3 ? `podium-${i + 1}` : ""}">
+                  <div class="f1-pos">P${i + 1}</div>
+                  <div class="f1-stripe sq-${r.squad}"></div>
+                  <div class="f1-name">${esc(SQUAD_NAMES[r.squad])}<span class="f1-sub">${r.count} 席｜正確率 ${r.acc}%</span></div>
+                  <div class="f1-metric f1-hide-sm">總分 ${r.sum}</div>
+                  <div class="f1-metric f1-hide-sm">均分 ${r.avg}</div>
+                  <div class="f1-score">${state.homeSquadSort === "sum" ? r.sum : r.avg} 分</div>
+                </div>`).join("")}
+            </div>`;
+        };
+        if (solo.length && team.length) {
+          blocks.push(renderF1SquadBlock("🏃 個人賽桌小隊排行", solo));
+          blocks.push(renderF1SquadBlock("🤝 小隊賽桌小隊排行", team));
+        } else {
+          blocks.push(renderF1SquadBlock("🏁 各小隊即時戰力榜", all));
+        }
+        sqWrap.innerHTML = blocks.join("") || `<div class="tiny" style="color:#cbd5e1">尚無參賽紀錄</div>`;
+      }
 
-    $("btn-home-toggle-qr").addEventListener("click", () => {
-      state.homeForceShowQr = !state.homeForceShowQr;
-      renderHomeView();
-    });
-    $("btn-home-open-console").addEventListener("click", () => openTeacherView("rooms"));
-    $("btn-home-export-csv").addEventListener("click", exportAllCsv);
-    $("btn-export-csv").addEventListener("click", exportAllCsv);
-
-    function exportAllCsv() {
-      const rows = [["桌號", "賽制", "主題", "小隊", "小隊色", "座號", "名稱", "分數", "答對", "答錯", "正確率", "剩餘手牌", "狀態", "完成時間(秒)"]];
-      const all = [];
-      ROOM_IDS.forEach(rid => {
-        const cfg = getRoomConfig(rid);
-        Object.values(roomsData[rid]?.players || {}).forEach(p => {
-          all.push({ ...p, roomId: rid, modeLabel: cfg.mode === "solo" ? "個人賽" : "小隊賽", themeLabel: formatThemeLabel(cfg.themeKeys) });
-        });
-      });
-      all.sort((a, b) => a.roomId.localeCompare(b.roomId) || compareByRanking(a, b));
-      all.forEach(p => {
-        const colorName = ({ 1: "紅", 2: "藍", 3: "黃", 4: "綠" })[p.squad] || "";
-        rows.push([
-          p.roomId,
-          p.modeLabel,
-          p.themeLabel,
-          `第 ${p.squad} 小隊`,
-          colorName,
-          p.seatNo || "",
-          p.name || "",
-          Number(p.score) || 0,
-          Number(p.correct) || 0,
-          Number(p.wrong) || 0,
-          accuracyText(p),
-          toArr(p.hand).length,
-          p.finished ? "已完成" : "進行中",
-          p.finishMs > 0 ? (p.finishMs / 1000).toFixed(1) : ""
-        ]);
-      });
-      const csvStr = "\uFEFF" + rows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(",")).join("\r\n");
-      const blob = new Blob([csvStr], { type: "text/csv;charset=utf-8;" });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      const dt = new Date();
-      const stamp = `${dt.getFullYear()}${String(dt.getMonth() + 1).padStart(2, "0")}${String(dt.getDate()).padStart(2, "0")}_${String(dt.getHours()).padStart(2, "0")}${String(dt.getMinutes()).padStart(2, "0")}`;
-      a.href = url;
-      a.download = `童軍時間線V2_成績匯出_${stamp}.csv`;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
-      showBanner(`✅ 已匯出全部成績 CSV（共 ${all.length} 筆資料）。`, "ok");
+      // F1 Individual / Team Leaderboard (Top 16 on TV)
+      const pWrap = $("home-f1-player-list");
+      if (pWrap) {
+        const ranked = all.slice().sort(compareByRanking).slice(0, 16);
+        pWrap.innerHTML = ranked.length ? `
+          <div style="font-size:0.82rem;color:#cbd5e1;font-weight:700;margin-bottom:6px">🏆 全場個人／小隊即時榜（Top ${ranked.length}）</div>
+          ${ranked.map((p, i) => `
+            <div class="f1-row ${i < 3 ? `podium-${i + 1}` : ""}">
+              <div class="f1-pos">${i + 1}</div>
+              <div class="f1-stripe sq-${Number(p.squad) || 1}"></div>
+              <div class="f1-name">${esc(formatPlayerLabel(p))}<span class="f1-sub">${p.roomId}</span></div>
+              <div class="f1-metric f1-hide-sm">剩 ${p.handLen} 張</div>
+              <div class="f1-metric f1-hide-sm">${accuracyText(p)}</div>
+              <div class="f1-score">${Number(p.score) || 0} 分</div>
+            </div>`).join("")}` : "";
+      }
     }
 
     // =========================================================================
-    // [4] 學生入桌、斷線重連、音效開關與主遊戲介面
+    // [V2 PART 2] 學生掃碼入桌與斷線重連
     // =========================================================================
-    function updateSoundButtonUi() {
+    function openJoin(rid) {
+      state.myRoomId = rid;
+      state.selectedHandCard = null;
+      setActiveView("join");
+
+      try {
+        const saved = JSON.parse(sessionStorage.getItem(`scout_join_${rid}`) || "null");
+        if (saved?.squad) state.myJoinSquad = Number(saved.squad);
+        if (saved?.seatNo) {
+          $("join-seat").value = saved.seatNo;
+          $("join-team-seat").value = saved.seatNo;
+        }
+        if (saved?.name) {
+          $("join-name").value = saved.name;
+          $("join-team-name").value = saved.name;
+        }
+      } catch {}
+
+      renderJoinView(rid);
+    }
+
+    function renderJoinView(rid) {
+      const cfg = getRoomConfig(rid);
+      const room = getRoomData(rid);
+      $("join-title").textContent = `加入 ${cfg.title}`;
+      const pill = $("join-mode-pill");
+      pill.textContent = cfg.mode === "team" ? "小隊賽（共用一台）" : "個人賽（每人一台）";
+      pill.className = "pill " + (cfg.mode === "team" ? "indigo" : "amber");
+      $("join-theme-pills").innerHTML = renderThemePillsHtml(cfg.themeKeys);
+      $("join-theme-desc").textContent = cfg.themeKeys.map(k => THEMES[k].desc).join(" ");
+
+      $("join-solo-fields").classList.toggle("hidden", cfg.mode === "team");
+      $("join-team-fields").classList.toggle("hidden", cfg.mode !== "team");
+
+      $("join-squad-picker").querySelectorAll(".squad-btn").forEach(btn => {
+        btn.classList.toggle("active", Number(btn.dataset.sq) === state.myJoinSquad);
+      });
+
+      const errEl = $("join-error");
+      if (room.status === "ended") {
+        errEl.textContent = "🌙 本桌目前處於休眠結束狀態，請等老師重新開局後再加入。";
+        errEl.classList.remove("hidden");
+      } else {
+        errEl.classList.add("hidden");
+      }
+    }
+
+    async function doJoinRoom() {
+      const rid = state.myRoomId;
+      if (!rid || !db) return;
+      const cfg = getRoomConfig(rid);
+      const room = getRoomData(rid);
+      const errEl = $("join-error");
+      errEl.classList.add("hidden");
+
+      if (room.status === "ended") {
+        errEl.textContent = "目前課程已結束，請待老師重新開局。";
+        errEl.classList.remove("hidden");
+        return;
+      }
+
+      const sq = state.myJoinSquad;
+      if (![1, 2, 3, 4].includes(sq)) {
+        errEl.textContent = "請選擇所屬小隊（第 1～4 隊）。";
+        errEl.classList.remove("hidden");
+        return;
+      }
+
+      const isTeam = cfg.mode === "team";
+      const rawSeat = (isTeam ? $("join-team-seat").value : $("join-seat").value).trim();
+      const seatNo = Number(rawSeat);
+      if (!rawSeat || !Number.isInteger(seatNo) || seatNo < 1) {
+        errEl.textContent = isTeam ? "請輸入有效的「代表座號」（正整數）。" : "請輸入有效的「座號」（正整數）。";
+        errEl.classList.remove("hidden");
+        return;
+      }
+
+      const rawName = (isTeam ? $("join-team-name").value : $("join-name").value).trim().slice(0, 16);
+      const pid = isTeam ? `team_${sq}` : `s${sq}_n${seatNo}`;
+      const displayName = rawName || (isTeam ? `第 ${sq} 小隊` : `${seatNo} 號`);
+
+      const btn = $("btn-do-join");
+      btn.disabled = true;
+      try {
+        const existingSnap = await db.ref(`rooms/${rid}/players/${pid}`).once("value");
+        const existing = existingSnap.val();
+        if (existing) {
+          await db.ref(`rooms/${rid}/players/${pid}`).update({
+            squad: sq,
+            seatNo,
+            name: displayName,
+            lastSeen: Date.now()
+          });
+        } else {
+          await db.ref(`rooms/${rid}/players/${pid}`).set({
+            id: pid,
+            squad: sq,
+            seatNo,
+            name: displayName,
+            score: 0,
+            correct: 0,
+            wrong: 0,
+            finishMs: 0,
+            hand: [],
+            joinedAt: Date.now(),
+            lastSeen: Date.now()
+          });
+        }
+
+        try {
+          sessionStorage.setItem(`scout_join_${rid}`, JSON.stringify({ squad: sq, seatNo, name: rawName }));
+        } catch {}
+
+        state.myPlayerId = pid;
+        state.selectedHandCard = null;
+        state.wasMyTurn = false;
+        state.lastTurnKey = "";
+        state.lastSeenStartedAt = Number(room.game?.startedAt) || 0;
+        if (!state.myWrongLog[rid]) state.myWrongLog[rid] = [];
+        setActiveView("play");
+        renderPlayView();
+      } catch (err) {
+        console.error(err);
+        errEl.textContent = `加入失敗：${err.message || "請檢查 Firebase 規則或網路"}`;
+        errEl.classList.remove("hidden");
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    // =========================================================================
+    // [V2 PART 2] 統一回合制遊戲引擎（個人賽／小隊賽共用）＋三重提醒＋倒數計時
+    // =========================================================================
+    function updateSoundToggleUi() {
       const btn = $("btn-play-sound-toggle");
       if (!btn) return;
       btn.classList.toggle("active", state.soundEnabled);
-      btn.textContent = state.soundEnabled ? "🔔 提示音：開" : "🔕 靜音";
+      btn.textContent = state.soundEnabled ? "🔔 音效開" : "🔕 靜音";
     }
-    updateSoundButtonUi();
-
-    $("btn-play-sound-toggle").addEventListener("click", () => {
-      state.soundEnabled = !state.soundEnabled;
-      try { localStorage.setItem(SOUND_KEY, state.soundEnabled ? "1" : "0"); } catch {}
-      updateSoundButtonUi();
-      if (state.soundEnabled) playTurnAlertSound(true);
-    });
-
-    function updateJoinSquadButtons() {
-      document.querySelectorAll("#join-squad-picker .squad-btn").forEach(btn => {
-        btn.classList.toggle("active", Number(btn.dataset.sq) === state.joinSquad);
-      });
-    }
-    document.querySelectorAll("#join-squad-picker .squad-btn").forEach(btn => {
-      btn.addEventListener("click", () => {
-        state.joinSquad = Number(btn.dataset.sq);
-        updateJoinSquadButtons();
-      });
-    });
-
-    function renderJoinMeta(rid) {
-      const cfg = getRoomConfig(rid);
-      const isSolo = cfg.mode === "solo";
-      $("join-title").textContent = `${rid}｜${cfg.title}`;
-      $("join-mode-pill").textContent = isSolo ? "🎯 個人賽（回合制）" : "🤝 小隊賽（回合制）";
-      $("join-theme-pills").innerHTML = renderThemePillsHtml(cfg.themeKeys);
-      const timerTxt = cfg.turnSeconds > 0 ? `｜每回合限時 ${cfg.turnSeconds} 秒` : "";
-      const precTxt = cfg.precisionMode === "exact" ? "｜進階比對年月日" : "｜一般比對年份";
-      $("join-theme-desc").textContent = `本桌題庫：${formatThemeLabel(cfg.themeKeys)}，共 ${deckByThemes(cfg.themeKeys).length} 張（預設發 ${cfg.handSize} 張${timerTxt}${precTxt}）。`;
-      $("join-solo-fields").classList.toggle("hidden", !isSolo);
-      $("join-team-fields").classList.toggle("hidden", isSolo);
-      $("join-tip").textContent = isSolo
-        ? "💡 若不小心重整或斷線，選回相同的「小隊＋座號」即可無縫接續原本進度。"
-        : "💡 每小隊推派 1 台平板並填寫代表座號；重整時選回同一小隊即可無縫接續。";
-    }
-
-    function openJoin(rid) {
-      if (!ROOM_IDS.includes(rid)) return;
-      state.activeRoomId = rid;
-      state.activePlayerId = null;
-      state.selectedCard = null;
-      state.localFeedback = null;
-      state.wrongHistory = [];
-      state.showInlineBoard = false;
-      $("join-error").classList.add("hidden");
-      $("btn-cancel-join").classList.toggle("hidden", !state.teacherUnlocked);
-
-      // 預填同分頁先前紀錄方便斷線重連
-      const prev = loadLastJoin();
-      if (prev && prev.roomId === rid) {
-        if (prev.squad >= 1 && prev.squad <= 4) state.joinSquad = prev.squad;
-        if (prev.seatNo) {
-          $("join-seat").value = prev.seatNo;
-          $("join-team-seat").value = prev.seatNo;
-        }
-        if (prev.customName) {
-          $("join-name").value = prev.customName;
-          $("join-team-name").value = prev.customName;
-        }
-      }
-      renderJoinMeta(rid);
-      updateJoinSquadButtons();
-      navigateTo("join");
-    }
-
-    $("btn-cancel-join").addEventListener("click", openHomeView);
-
-    $("btn-do-join").addEventListener("click", async () => {
-      const errEl = $("join-error");
-      errEl.classList.add("hidden");
-      const rid = state.activeRoomId;
-      if (!rid || !db) {
-        errEl.textContent = "雲端連線尚未就緒，請稍候再試。";
-        errEl.classList.remove("hidden");
-        return;
-      }
-      ensureFirebaseOnline();
-      const cfg = getRoomConfig(rid);
-      const room = roomsData[rid] || {};
-      const game = room.game || {};
-      const sq = state.joinSquad;
-      const now = Date.now();
-
-      let pid, displayName, seatNo = 0, customName = "";
-      if (cfg.mode === "solo") {
-        const rawSeat = $("join-seat").value.trim();
-        seatNo = Number(rawSeat);
-        if (!rawSeat || !Number.isInteger(seatNo) || seatNo < 1 || seatNo > 9999) {
-          errEl.textContent = "請輸入正確座號（1～9999 之正整數）。";
-          errEl.classList.remove("hidden");
-          return;
-        }
-        customName = $("join-name").value.trim().slice(0, 16);
-        displayName = customName || `${seatNo} 號`;
-        pid = `s${sq}_n${seatNo}`;
-      } else {
-        const rawTeamSeat = $("join-team-seat").value.trim();
-        seatNo = Number(rawTeamSeat);
-        if (!rawTeamSeat || !Number.isInteger(seatNo) || seatNo < 1 || seatNo > 9999) {
-          errEl.textContent = "小隊賽須填寫代表座號（1～9999 之正整數）。";
-          errEl.classList.remove("hidden");
-          return;
-        }
-        customName = $("join-team-name").value.trim().slice(0, 16);
-        displayName = customName || `第 ${sq} 隊`;
-        pid = `team_${sq}`;
-      }
-
-      const existing = room.players?.[pid];
-      if (!existing && game.status === "playing") {
-        errEl.textContent = "本桌已經開賽，無法新加入！請等候下一局，或請教師協助。";
-        errEl.classList.remove("hidden");
-        return;
-      }
-      if (existing) {
-        const label = cfg.mode === "solo" ? `${SQUAD_NAMES[sq]}・${seatNo} 號` : SQUAD_NAMES[sq];
-        if (!confirm(`「${label}」已在名單中，是否直接接回原本遊戲進度？`)) return;
-        await db.ref(`rooms/${rid}/players/${pid}`).update({ lastSeen: now, name: displayName, seatNo });
-      } else {
-        await db.ref(`rooms/${rid}/players/${pid}`).set({
-          id: pid,
-          name: displayName,
-          seatNo,
-          squad: sq,
-          score: 0,
-          correct: 0,
-          wrong: 0,
-          streak: 0,
-          finished: false,
-          finishMs: 0,
-          joinedAt: now,
-          lastSeen: now
-        });
-      }
-
-      saveLastJoin({ roomId: rid, playerId: pid, squad: sq, seatNo, customName });
-      state.activePlayerId = pid;
-      state.selectedCard = null;
-      state.localFeedback = null;
-      state.wrongHistory = [];
-      state.lastKnownStatus = game.status || "lobby";
-      state.lastKnownStartedAt = Number(game.startedAt) || 0;
-      state.lastWasMyTurn = false;
-      practice.themes = cfg.themeKeys.slice();
-      navigateTo("play");
-      renderPlayView();
-    });
-
-    $("btn-play-board").addEventListener("click", () => {
-      state.showInlineBoard = !state.showInlineBoard;
-      $("btn-play-board").textContent = state.showInlineBoard ? "🙈 隱藏排行" : "📊 即時排行";
-      renderPlayView();
-    });
-    $("btn-play-practice-hud").addEventListener("click", () => openPractice());
-    $("btn-play-practice-lobby").addEventListener("click", () => openPractice());
-    $("btn-play-practice-done").addEventListener("click", () => openPractice());
-    $("btn-play-open-review").addEventListener("click", openReviewModal);
 
     function renderPlayView() {
-      const rid = state.activeRoomId;
-      const pid = state.activePlayerId;
-      const room = roomsData[rid];
-      if (!rid || !pid || !room) return;
+      const rid = state.myRoomId;
+      const pid = state.myPlayerId;
+      if (!rid || !pid) return;
 
       const cfg = getRoomConfig(rid);
-      const isSolo = cfg.mode === "solo";
-      const game = room.game || {};
-      const playersMap = room.players || {};
-      const players = Object.values(playersMap);
-      const me = playersMap[pid];
+      const room = getRoomData(rid);
+      const players = room.players || {};
+      const me = players[pid];
+      const g = room.game || {};
+      const status = room.status || "waiting";
 
-      if (!me) {
+      // 若被老師踢除或清空重置，導回入桌頁
+      if (!me && status !== "ended") {
+        stopTurnTimer();
         document.body.classList.remove("is-my-turn");
-        showBanner("教師已重置本桌或移除此名單，請重新入桌。", "");
+        showBanner("ℹ️ 你已不在本桌名單中（可能剛清空重置或由教師移除），請重新加入。", "");
         openJoin(rid);
         return;
       }
 
-      $("play-room-label").textContent = `${rid}｜${cfg.title}`;
-      $("play-player-label").textContent = formatPlayerLabel(me);
-      $("play-score-chip").textContent = `分數 ${me.score || 0}`;
-
-      const status = game.status || "lobby";
-      const isPlaying = status === "playing";
-      const isEnded = status === "ended";
-      const isLobby = !isPlaying && !isEnded;
-
-      $("btn-play-practice-hud").classList.toggle("hidden", isPlaying);
-      $("play-round-chip").classList.toggle("hidden", isLobby);
-      $("play-deck-chip").classList.toggle("hidden", !isPlaying);
-
-      if (!isLobby) {
-        const rn = Number(game.roundNum) || 1;
-        $("play-round-chip").textContent = game.isTiebreak ? `⚔️ 單挑加賽 R${rn}` : `第 ${rn} 輪`;
-        $("play-round-chip").className = "stat-chip" + (game.isTiebreak ? " tie" : "");
-      }
-      if (isPlaying) {
-        $("play-deck-chip").textContent = `牌庫 ${toArr(game.deck).length}｜棄牌 ${toArr(game.discard).length}`;
+      // 老師開局時，自動關閉自主練習 overlay 並帶回正式比賽
+      const curStartedAt = Number(g.startedAt) || 0;
+      if (status === "playing" && curStartedAt && curStartedAt !== state.lastSeenStartedAt) {
+        state.lastSeenStartedAt = curStartedAt;
+        state.myWrongLog[rid] = [];
+        state.lastTimelineAddedId = null;
+        $("play-personal-feedback")?.classList.add("hidden");
+        if (practiceState.open) {
+          closePractice(false);
+          showBanner("🔔 老師已按下「開始遊戲」，系統已自動關閉自主練習並帶你進入正式比賽！", "ok");
+          setTimeout(() => showBanner(""), 4500);
+        }
       }
 
-      $("play-lobby-box").classList.toggle("hidden", !isLobby);
-      $("play-play-area").classList.toggle("hidden", !isPlaying);
-      $("play-done-area").classList.toggle("hidden", !isEnded);
+      // HUD
+      $("play-room-label").textContent = `${cfg.title}（${formatThemeLabel(cfg.themeKeys)}）`;
+      $("play-player-label").innerHTML = `<span class="pill squad-tag-${me.squad}" style="margin-right:6px">${esc(SQUAD_NAMES[me.squad])}</span>${esc(formatPlayerLabel(me))}`;
+      $("play-score-chip").textContent = `分數 ${Number(me.score) || 0}`;
+      updateSoundToggleUi();
 
-      if (isLobby) {
-        state.lastWasMyTurn = false;
+      const roundChip = $("play-round-chip");
+      const deckChip = $("play-deck-chip");
+      const showPlayStats = status === "playing";
+      roundChip.classList.toggle("hidden", !showPlayStats);
+      deckChip.classList.toggle("hidden", !showPlayStats);
+      if (showPlayStats) {
+        roundChip.textContent = g.isTiebreak ? `🔥 加賽第 ${g.roundNum || 1} 輪` : `第 ${g.roundNum || 1} 輪`;
+        roundChip.classList.toggle("tie", !!g.isTiebreak);
+        deckChip.textContent = `牌庫 ${toArr(g.deck).length}｜棄牌 ${toArr(g.discard).length}`;
+      }
+
+      // View Sections
+      $("play-lobby-box").classList.toggle("hidden", status !== "waiting");
+      $("play-play-area").classList.toggle("hidden", status !== "playing");
+      $("play-done-area").classList.toggle("hidden", status !== "finished");
+
+      // Inline leaderboard
+      const inlineBox = $("play-inline-board");
+      inlineBox.classList.toggle("hidden", !state.showInlineBoard);
+      if (state.showInlineBoard) {
+        inlineBox.innerHTML = buildRoomLeaderboardHtml(rid, state.inlineSquadSort, "inline");
+        bindSquadSortButtons(inlineBox, "inline");
+      }
+
+      // LOBBY
+      if (status === "waiting") {
+        stopTurnTimer();
         document.body.classList.remove("is-my-turn");
         $("play-timer-chip").classList.add("hidden");
-        $("play-lobby-title").textContent = isSolo ? "⏳ 等待老師啟動個人賽" : "⏳ 等待各小隊就位並開賽";
-        $("play-lobby-list").innerHTML = players
-          .slice()
-          .sort((a, b) => a.squad - b.squad || (a.seatNo || 0) - (b.seatNo || 0))
-          .map(p => `<span class="pill squad-tag-${p.squad}" style="margin:3px">${esc(formatPlayerLabel(p))}</span>`)
-          .join("") || '<span class="muted">尚無參賽者加入</span>';
-        $("play-lobby-note").textContent = `目前已加入 ${players.length} ${isSolo ? "人" : "隊"}；本桌題庫 ${deckByThemes(cfg.themeKeys).length} 張，預設每人發 ${cfg.handSize} 張。`;
+        const list = getRoomPlayersList(rid);
+        $("play-lobby-title").textContent = `⏳ 等待老師啟動本桌（目前已就位 ${list.length} ${cfg.mode === "team" ? "隊" : "人"}）`;
+        $("play-lobby-list").innerHTML = list.map(p =>
+          `<span class="pill squad-tag-${p.squad}" style="margin:3px">${esc(formatPlayerLabel(p))}</span>`
+        ).join("");
+        return;
       }
 
-      if (isPlaying) {
-        renderActiveTurnArea(rid, pid, cfg, game, playersMap, me);
-      } else {
+      // FINISHED
+      if (status === "finished") {
+        stopTurnTimer();
         document.body.classList.remove("is-my-turn");
         $("play-timer-chip").classList.add("hidden");
-        $("play-turn-alert-bar").classList.add("hidden");
+        const ranked = getRoomPlayersList(rid).sort(compareByRanking);
+        const winnerP = g.winner && players[g.winner] ? players[g.winner] : ranked[0];
+        $("play-winner-text").textContent = winnerP
+          ? `👑 冠軍：${formatPlayerLabel(winnerP)}（${Number(winnerP.score) || 0} 分・正確率 ${accuracyText(winnerP)}）`
+          : "本局已結算";
+        const wrongCount = (state.myWrongLog[rid] || []).length;
+        const revBtn = $("btn-play-open-review");
+        if (revBtn) revBtn.textContent = `📝 看看我剛剛答錯的牌（${wrongCount} 張）`;
+        const doneBoards = $("play-done-boards");
+        doneBoards.innerHTML = buildRoomLeaderboardHtml(rid, state.inlineSquadSort, "inline");
+        bindSquadSortButtons(doneBoards, "inline");
+        return;
       }
 
-      if (isEnded) {
-        state.lastWasMyTurn = false;
-        $("play-done-heading").textContent = isSolo ? "🏁 個人賽結算" : "🏆 小隊賽結算";
-        $("play-winner-text").textContent = game.winner || "本局已結束！";
-        $("btn-play-open-review").textContent = `📝 看看我剛剛答錯的牌（${state.wrongHistory.length}）`;
-        $("play-done-boards").innerHTML = renderRoomBoardsHtml(rid, pid);
+      // PLAYING
+      const timeline = toArr(g.timeline);
+      const turnOrder = toArr(g.turnOrder);
+      const turnIndex = Number(g.turnIndex) || 0;
+      const currentPid = turnOrder[turnIndex] || null;
+      const isInTurnOrder = turnOrder.includes(pid);
+      const isSpectatingDuel = !!g.isTiebreak && !isInTurnOrder;
+      const isLateSpectator = !isInTurnOrder && !g.isTiebreak;
+      const myHand = toArr(me.hand);
+      const isMyTurn = isInTurnOrder && currentPid === pid && myHand.length > 0;
+
+      if (state.selectedHandCard && !myHand.includes(state.selectedHandCard)) {
+        state.selectedHandCard = null;
+      }
+      if (isMyTurn && !state.selectedHandCard && myHand.length === 1) {
+        state.selectedHandCard = myHand[0];
       }
 
-      const inlineEl = $("play-inline-board");
-      inlineEl.classList.toggle("hidden", !state.showInlineBoard || isEnded);
-      if (state.showInlineBoard && !isEnded) {
-        inlineEl.innerHTML = renderRoomBoardsHtml(rid, pid);
-      }
-    }
-
-    function renderActiveTurnArea(rid, pid, cfg, game, playersMap, me) {
-      const order = toArr(game.turnOrder);
-      const isTiebreak = Boolean(game.isTiebreak);
-      const inDuel = !isTiebreak || order.includes(pid);
-      const isSpectator = isTiebreak && !inDuel;
-      const myTurn = !isSpectator && game.currentTurn === pid;
-      const roundCleared = toArr(game.roundCleared);
-      const turnPlayer = playersMap[game.currentTurn];
-
-      // 同步倒數基準 key（相容沒有 turnDeadline 欄位的舊 rules）
-      const turnKey = `${game.startedAt || 0}:${game.roundNum || 1}:${game.currentTurn || ""}`;
-      if (state.localTurnKey !== turnKey) {
-        state.localTurnKey = turnKey;
-        state.localTurnDeadline = Number(game.turnDeadline) > 0
-          ? Number(game.turnDeadline)
-          : (cfg.turnSeconds > 0 ? Date.now() + cfg.turnSeconds * 1000 : 0);
-      } else if (Number(game.turnDeadline) > 0) {
-        state.localTurnDeadline = Number(game.turnDeadline);
-      }
-
-      // 輪到三重提醒：① 自動關閉史實彈窗 ② 呼吸燈脈動＋頂部醒目橫幅 ③ 音效與震動
-      if (myTurn && !state.lastWasMyTurn) {
+      // 三重輪到提醒（切入我的回合時觸發一次：自動關詳解彈窗＋邊框呼吸燈＋音效震動）
+      const turnKey = `${curStartedAt}_${g.roundNum || 1}_${turnIndex}_${currentPid}`;
+      document.body.classList.toggle("is-my-turn", isMyTurn);
+      $("play-turn-alert-bar").classList.toggle("hidden", !isMyTurn);
+      if (isMyTurn && (!state.wasMyTurn || state.lastTurnKey !== turnKey)) {
         closeCardDetailModal();
         playTurnAlertSound(state.soundEnabled);
       }
-      state.lastWasMyTurn = myTurn;
-      document.body.classList.toggle("is-my-turn", myTurn);
-      $("play-turn-alert-bar").classList.toggle("hidden", !myTurn);
-      $("play-hand-card").classList.toggle("hand-wrap-dimmed", isSpectator);
+      state.wasMyTurn = isMyTurn;
+      state.lastTurnKey = turnKey;
 
-      // 共用最新戰況橫幅
-      const lb = $("play-last-banner");
-      if (game.lastMsg) {
-        lb.textContent = game.lastMsg;
-        lb.className = "banner " + (game.lastOk ? "ok" : "err");
-      } else {
-        lb.classList.add("hidden");
-      }
+      // 倒數計時器
+      syncTurnTimer(cfg.turnSeconds, Number(g.turnStartedAt) || curStartedAt, isMyTurn, timeline, myHand);
 
-      // 個人答題詳細回饋（含年代差距提示）
-      const fbEl = $("play-personal-feedback");
-      if (state.localFeedback && state.localFeedback.roomId === rid) {
-        const fb = state.localFeedback;
-        fbEl.className = "feedback-box " + (fb.ok ? "ok" : "err");
-        fbEl.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px">
-          <div>
-            <strong>${fb.ok ? "✅ 放置正確！＋10 分" : "❌ 放錯位置，已棄牌並補抽 1 張"}</strong>
-            <div style="margin-top:3px"><strong>${esc(fb.card.title)}</strong>｜${esc(fb.card.dateLabel)}</div>
-            ${fb.ok ? "" : `<div style="font-weight:800;margin-top:3px">📌 ${esc(fb.gapHint)}</div>`}
-            <div class="tiny" style="color:inherit;margin-top:3px">${esc(fb.card.desc)}</div>
-          </div>
-          <button type="button" class="btn btn-subtle btn-sm" onclick="dismissLocalFeedback()">知道了</button>
-        </div>`;
-      } else {
-        fbEl.classList.add("hidden");
-      }
-
-      // 出牌順位列（含紅藍黃綠隊色條）
-      $("play-turn-order-strip").innerHTML = order.map(id => {
-        const p = playersMap[id];
+      // 回合順序條
+      const clearedSet = new Set(toArr(g.roundCleared));
+      $("play-turn-order-strip").innerHTML = turnOrder.map((id, idx) => {
+        const p = players[id];
         if (!p) return "";
-        const isAct = game.currentTurn === id;
-        const isClr = roundCleared.includes(id);
-        return `<span class="turn-chip sq-${p.squad}${isAct ? " active" : ""}${isClr ? " cleared" : ""}">
-          ${isAct ? "▶ " : ""}${esc(shortPlayerLabel(p))}（${toArr(p.hand).length}張｜${p.score || 0}分）${isClr ? " ✓" : ""}
-        </span>`;
+        const isAct = idx === turnIndex;
+        const isClr = clearedSet.has(id);
+        return `<span class="turn-chip sq-${p.squad} ${isAct ? "active" : ""} ${isClr ? "cleared" : ""}">${isAct ? "▶ " : ""}${esc(shortPlayerLabel(p))}${isClr ? " ✅" : ` (${toArr(p.hand).length})`}</span>`;
       }).join("");
 
-      // 單挑加賽／觀賽橫幅
-      const duelEl = $("play-duel-banner");
-      const specEl = $("play-spectator-banner");
-      if (isTiebreak && !isSpectator) {
-        duelEl.classList.remove("hidden");
-        specEl.classList.add("hidden");
-        duelEl.innerHTML = `<strong>⚔️ 第 ${Number(game.roundNum) || 2} 輪平手單挑加賽！</strong> 參戰選手：${esc(order.map(id => shortPlayerLabel(playersMap[id])).join(" vs "))}（先清空最後 1 張且唯一勝出者奪冠！）`;
-      } else if (isSpectator) {
-        duelEl.classList.add("hidden");
-        specEl.classList.remove("hidden");
-        specEl.innerHTML = `<div style="font-weight:900">👀 平手單挑加賽觀賽中（第 ${Number(game.roundNum) || 2} 輪）</div>
-          <div class="tiny" style="margin-top:2px;color:#334155">多位選手同輪出完手牌，正在進行 1 張牌決勝單挑，請為夥伴加油！</div>
-          <div class="duel-cards">${order.map(id => {
-            const dp = playersMap[id];
-            if (!dp) return "";
-            return `<div class="duel-player-card sq-border-${dp.squad}${game.currentTurn === id ? " active" : ""}">
-              <strong>${game.currentTurn === id ? "▶ " : ""}${esc(shortPlayerLabel(dp))}</strong>
-              <div class="tiny">${dp.score || 0} 分｜剩 ${toArr(dp.hand).length} 張</div>
-            </div>`;
+      // 平手單挑／觀賽橫幅
+      const duelBanner = $("play-duel-banner");
+      const specBanner = $("play-spectator-banner");
+      if (g.isTiebreak) {
+        duelBanner.classList.remove("hidden");
+        duelBanner.innerHTML = `
+          <div><strong>🔥 平手單挑加賽（第 ${g.roundNum || 1} 輪）！</strong>同輪清空手牌者各加發 1 張決勝：</div>
+          <div class="duel-cards">${turnOrder.map((id, idx) => {
+            const p = players[id];
+            return p ? `<div class="duel-player-card sq-border-${p.squad} ${idx === turnIndex ? "active" : ""}"><strong>${esc(formatPlayerLabel(p))}</strong><div class="tiny">剩 ${toArr(p.hand).length} 張｜${Number(p.score) || 0} 分</div></div>` : "";
           }).join("")}</div>`;
+        specBanner.classList.toggle("hidden", !isSpectatingDuel);
+        if (isSpectatingDuel) {
+          specBanner.innerHTML = "<strong>👀 加賽單挑觀賽中</strong>｜目前由同輪清空手牌的平手者進行單挑決勝，你的操作已鎖定；等待時可點擊上方時間線卡牌瀏覽史實詳解！";
+        }
       } else {
-        duelEl.classList.add("hidden");
-        specEl.classList.add("hidden");
+        duelBanner.classList.add("hidden");
+        specBanner.classList.toggle("hidden", !isLateSpectator);
+        if (isLateSpectator) {
+          specBanner.innerHTML = "<strong>👀 觀賽模式（本局進行中）</strong>｜你於開賽後加入，下一局老師按下「開始遊戲」就會納入出牌順序；現在可點擊上方時間線瀏覽史實或點「📚 自主練習」。";
+        }
       }
 
-      // 置頂橫向時間線（可點任意已放置卡牌開史實詳解彈窗）
-      const myHand = toArr(me.hand);
-      if (state.selectedCard && (!myHand.includes(state.selectedCard) || !myTurn)) {
-        state.selectedCard = null;
+      // 上一手動態廣播
+      const lastBanner = $("play-last-banner");
+      if (g.lastAction?.text) {
+        lastBanner.textContent = g.lastAction.text;
+        lastBanner.className = "banner " + (g.lastAction.ok ? "ok" : "err");
+      } else {
+        lastBanner.classList.add("hidden");
       }
-      const tl = sortByTimeline(toArr(game.timeline));
+
+      // 渲染置頂橫向時間線（可點任意已放置卡片看詳解；輪到且已選手牌顯示插槽）
+      const tlEl = $("play-timeline");
+      const canInsert = isMyTurn && !!state.selectedHandCard && !state.submitting;
       let tlHtml = "";
-      for (let i = 0; i <= tl.length; i++) {
-        if (myTurn && state.selectedCard) {
-          const slotTxt = i === 0 ? "⬅️ 最早" : (i === tl.length ? "➡️ 最晚" : "➕ 放這");
-          tlHtml += `<button type="button" class="slot-btn" onclick="submitPlaySlot(${i})">${slotTxt}</button>`;
-        }
-        if (i < tl.length) {
-          const c = CARD_MAP[tl[i]];
-          if (!c) continue;
-          const justCls = (state.localFeedback?.ok && state.localFeedback.card.id === c.id) ? " just-added" : "";
-          tlHtml += `<div class="tl-card clickable${justCls}" onclick="openCardDetailModal(${i}, 'play')" title="點擊查看完整史實與年份">
-            <div class="tl-year">${c.year}</div>
+      if (canInsert) {
+        tlHtml += `<button type="button" class="slot-btn" data-slot="0">＋ 放最左<br>(較早)</button>`;
+      }
+      timeline.forEach((cid, idx) => {
+        const c = CARD_MAP[cid];
+        if (!c) return;
+        const justAdded = cid === state.lastTimelineAddedId || cid === g.lastAction?.cardId;
+        tlHtml += `
+          <div class="tl-card clickable ${justAdded ? "just-added" : ""}" data-detail-idx="${idx}" title="點擊查看史實詳解">
+            <div class="tl-year">${esc(c.dateLabel)}</div>
             <div class="tl-body">
               <div class="t-title">${esc(c.title)}</div>
-              <div class="t-desc">${esc(c.dateLabel)}｜${esc(c.desc)}</div>
+              <div class="t-desc">${esc(c.desc)}</div>
             </div>
           </div>`;
+        if (canInsert) {
+          tlHtml += `<button type="button" class="slot-btn" data-slot="${idx + 1}">＋ 放這裡</button>`;
         }
-      }
-      $("play-timeline").innerHTML = tlHtml;
+      });
+      tlEl.innerHTML = tlHtml;
 
-      // 手牌區（強制使用 getHandTitle / getHandHint 防爆雷）
-      $("play-hand-count-pill").textContent = `剩餘 ${myHand.length} 張`;
-      if (isSpectator) {
-        $("play-turn-status").textContent = "👀 單挑觀賽暫停中";
-        $("play-hand-tip").textContent = "目前由平手選手進行單挑加賽，等待結果即可；你可以點擊上方時間線卡牌複習史實。";
-      } else if (myTurn) {
-        $("play-turn-status").textContent = isTiebreak ? "⚔️ 輪到你單挑出牌！請選下方手牌：" : "🎯 輪到你出牌！請選一張下方手牌：";
-        $("play-hand-tip").textContent = "點選一張手牌後，再點上方橫向時間線的虛線插槽放置（答對 +10 分，答錯棄牌補抽）。";
+      tlEl.querySelectorAll("[data-detail-idx]").forEach(cardEl => {
+        cardEl.addEventListener("click", () => {
+          openCardDetailModal(timeline, Number(cardEl.dataset.detailIdx));
+        });
+      });
+      tlEl.querySelectorAll("[data-slot]").forEach(slotBtn => {
+        slotBtn.addEventListener("click", () => {
+          submitTurnPlacement(Number(slotBtn.dataset.slot), false);
+        });
+      });
+
+      // 手牌區
+      const curPlayerObj = currentPid ? players[currentPid] : null;
+      const statusTitle = $("play-turn-status");
+      if (isSpectatingDuel) {
+        statusTitle.textContent = "👀 加賽單挑觀賽中（已鎖定出牌）";
+      } else if (isLateSpectator) {
+        statusTitle.textContent = "👀 本局觀賽中（將於下一局正式上場）";
+      } else if (isMyTurn) {
+        statusTitle.textContent = state.selectedHandCard
+          ? "✅ 已選手牌！請點上方時間線虛線位置放置"
+          : "🎯 輪到你出牌！請先點選下方一張手牌";
       } else if (myHand.length === 0) {
-        $("play-turn-status").textContent = "🎉 本輪手牌已清空！等待本輪結算…";
-        $("play-hand-tip").textContent = "若同輪無其他人清空即奪冠；若多人同輪清空將進入單挑加賽！";
+        statusTitle.textContent = "🎉 你已出完手牌，等待本輪其他玩家完成後結算！";
       } else {
-        $("play-turn-status").textContent = `⏳ 等待「${turnPlayer ? shortPlayerLabel(turnPlayer) : "其他選手"}」出牌…`;
-        $("play-hand-tip").textContent = "等待時可點上方已放置卡牌看史實學習；輪到你會自動關閉彈窗並提醒！";
+        statusTitle.textContent = `⏳ 等待 ${curPlayerObj ? formatPlayerLabel(curPlayerObj) : "下一位"} 出牌中…`;
       }
 
-      $("play-hand").innerHTML = myHand.length === 0
-        ? '<div class="muted" style="grid-column:1/-1">✅ 你已在本輪出完手牌，請靜候本輪結束結算。</div>'
-        : myHand.map(cid => {
-            const c = CARD_MAP[cid];
-            if (!c) return "";
-            const isSel = state.selectedCard === cid;
-            return `<button type="button" class="hand-card${isSel ? " selected" : ""}" ${myTurn ? "" : "disabled"} onclick="selectPlayCard('${cid}')">
-              <div class="hc-title">${esc(getHandTitle(c))}</div>
-              <div class="hc-hint">${esc(getHandHint(c))}</div>
-            </button>`;
-          }).join("");
+      $("play-hand-count-pill").textContent = `剩餘 ${myHand.length} 張`;
+      const handEl = $("play-hand");
+      handEl.classList.toggle("hand-wrap-dimmed", !isMyTurn);
+      handEl.innerHTML = myHand.length ? myHand.map(cid => {
+        const c = CARD_MAP[cid];
+        if (!c) return "";
+        const sel = state.selectedHandCard === cid;
+        return `
+          <button type="button" class="hand-card ${sel ? "selected" : ""}" data-cid="${cid}" ${!isMyTurn || state.submitting ? "disabled" : ""}>
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:4px;margin-bottom:4px">
+              <span class="pill" style="font-size:0.72rem">${esc(c.tag)}</span>
+              ${sel ? `<span class="pill ok" style="font-size:0.7rem">已選取</span>` : ""}
+            </div>
+            <div class="hc-title">${esc(getHandTitle(c))}</div>
+            <div class="hc-hint">${esc(getHandHint(c))}</div>
+          </button>`;
+      }).join("") : `<div class="muted" style="grid-column:1/-1;text-align:center;padding:12px">${isLateSpectator ? "本局尚未發牌，歡迎先點上方卡牌學習史實！" : "手牌已清空！"}</div>`;
 
-      updateTimerChipDisplay();
+      handEl.querySelectorAll("[data-cid]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          if (!isMyTurn || state.submitting) return;
+          state.selectedHandCard = state.selectedHandCard === btn.dataset.cid ? null : btn.dataset.cid;
+          renderPlayView();
+        });
+      });
     }
 
-    window.dismissLocalFeedback = () => {
-      state.localFeedback = null;
-      renderPlayView();
-    };
-    window.selectPlayCard = cid => {
-      state.selectedCard = state.selectedCard === cid ? null : cid;
-      renderPlayView();
-    };
-
-    // =========================================================================
-    // [5] 倒數計時器（關閉 / 30 / 45 / 60s，最後 5s 變紅閃爍＋超時自動跳過）
-    // =========================================================================
-    function startTurnTimerLoop() {
-      stopTurnTimerLoop();
-      turnTimerHandle = setInterval(() => {
-        if (state.view !== "play" || !state.activeRoomId) return;
-        updateTimerChipDisplay(true);
-      }, 250);
-    }
-
-    function stopTurnTimerLoop() {
-      if (turnTimerHandle) {
-        clearInterval(turnTimerHandle);
-        turnTimerHandle = null;
-      }
-    }
-
-    function updateTimerChipDisplay(allowAutoFire = false) {
-      const rid = state.activeRoomId;
+    function syncTurnTimer(turnSeconds, turnStartedAt, isMyTurn, timeline, myHand) {
+      stopTurnTimer();
       const chip = $("play-timer-chip");
-      const barTimer = $("play-turn-alert-timer");
-      if (!rid || !chip) return;
-      const cfg = getRoomConfig(rid);
-      const game = roomsData[rid]?.game || {};
-      const dl = state.localTurnDeadline;
-      if (game.status !== "playing" || !cfg.turnSeconds || !dl) {
+      const alertTimer = $("play-turn-alert-timer");
+      if (!turnSeconds || turnSeconds <= 0) {
         chip.classList.add("hidden");
-        if (barTimer) barTimer.textContent = "";
+        if (alertTimer) alertTimer.textContent = "";
         return;
       }
-      const remSec = Math.max(0, Math.ceil((dl - Date.now()) / 1000));
       chip.classList.remove("hidden");
-      chip.textContent = `⏱ ${remSec}s`;
-      chip.classList.toggle("urgent", remSec <= 5);
-      if (barTimer) {
-        barTimer.textContent = remSec <= 5 ? `⚠️ 倒數 ${remSec} 秒！` : `剩餘 ${remSec} 秒`;
-      }
-      if (allowAutoFire && remSec === 0 && game.currentTurn === state.activePlayerId && !state.busy) {
-        const fireKey = `${state.localTurnKey}:${dl}`;
-        if (state.timerAutoFiredKey !== fireKey) {
-          state.timerAutoFiredKey = fireKey;
-          handleTurnTimeout(rid, state.activePlayerId);
+
+      const tick = () => {
+        const elapsed = Date.now() - turnStartedAt;
+        const rem = Math.max(0, Math.ceil((turnSeconds * 1000 - elapsed) / 1000));
+        chip.textContent = `⏱ ${rem}s`;
+        chip.classList.toggle("urgent", rem <= 5);
+        if (alertTimer) alertTimer.textContent = isMyTurn ? `剩 ${rem} 秒` : "";
+        if (rem <= 0 && isMyTurn && !state.submitting && myHand.length > 0) {
+          stopTurnTimer();
+          if (!state.selectedHandCard) state.selectedHandCard = myHand[0];
+          const randomSlot = Math.floor(Math.random() * (timeline.length + 1));
+          submitTurnPlacement(randomSlot, true);
         }
-      }
+      };
+      tick();
+      turnTimerInterval = setInterval(tick, 250);
     }
 
-    // 共用回合推進與整輪結算／平手單挑邏輯
-    function computeRoundAdvanceUpdates({ rid, cfg, game, playersMap, curPid, emptied, justDiscardedId, deck, discard, baseMsg, updates, now }) {
-      const order = toArr(game.turnOrder);
-      const curPos = order.indexOf(curPid);
-      const isRoundEnd = order.length > 0 && curPos === order.length - 1;
-      const roundCleared = Array.from(new Set([...toArr(game.roundCleared), ...(emptied ? [curPid] : [])]));
+    async function submitTurnPlacement(slotIdx, isTimeout = false) {
+      const rid = state.myRoomId;
+      const pid = state.myPlayerId;
+      const cid = state.selectedHandCard;
+      if (!rid || !pid || !cid || state.submitting || !db) return;
 
-      let nextStatus = "playing";
-      let endedAt = 0;
-      let winner = "";
-      let nextRoundCleared = roundCleared;
-      let nextRoundNum = Number(game.roundNum) || 1;
-      let nextOrder = order.slice();
-      let nextTiebreak = Boolean(game.isTiebreak);
-      let finalTurn = order.length ? order[(curPos + 1) % order.length] : curPid;
-      let msg = baseMsg;
+      const cfg = getRoomConfig(rid);
+      const room = getRoomData(rid);
+      const g = room.game || {};
+      const me = room.players?.[pid];
+      if (!me || room.status !== "playing") return;
 
-      if (isRoundEnd) {
-        if (roundCleared.length === 1) {
-          const champ = playersMap[roundCleared[0]] || playersMap[curPid];
-          nextStatus = "ended";
-          endedAt = now;
-          nextTiebreak = false;
-          nextRoundCleared = [];
-          winner = `恭喜「${shortPlayerLabel(champ)}」於第 ${nextRoundNum} 輪${game.isTiebreak ? "單挑加賽" : "結算"}奪冠！（${champ?.score || 0} 分）`.slice(0, 118);
-        } else if (roundCleared.length >= 2) {
-          if (deck.length + discard.length >= roundCleared.length) {
-            for (const tid of roundCleared) {
-              const dr = drawOneCard(deck, discard, justDiscardedId);
-              const th = toArr(playersMap[tid]?.hand).slice();
-              if (dr.cardId) th.push(dr.cardId);
-              if (playersMap[tid]) playersMap[tid].hand = th;
-              updates[`rooms/${rid}/players/${tid}/hand`] = th.length ? th : null;
-              updates[`rooms/${rid}/players/${tid}/finished`] = false;
-              updates[`rooms/${rid}/players/${tid}/finishMs`] = 0;
-            }
-            nextRoundNum = Math.min(999, nextRoundNum + 1);
-            nextOrder = roundCleared.slice();
-            nextTiebreak = true;
-            nextRoundCleared = [];
-            finalTurn = nextOrder[0];
-            msg += `｜⚔️ ${roundCleared.length} 人同輪清空，進入第 ${nextRoundNum} 輪平手單挑加賽！`;
-          } else {
-            const top = roundCleared.map(id => playersMap[id]).filter(Boolean).sort(compareByRanking)[0];
-            nextStatus = "ended";
-            endedAt = now;
-            nextTiebreak = false;
-            nextRoundCleared = [];
-            winner = `牌庫已空，依積分裁定由「${shortPlayerLabel(top)}」奪冠！（${top?.score || 0} 分）`.slice(0, 118);
+      const turnOrder = toArr(g.turnOrder);
+      const turnIndex = Number(g.turnIndex) || 0;
+      if (turnOrder[turnIndex] !== pid) return;
+
+      const myHand = toArr(me.hand);
+      const cardPos = myHand.indexOf(cid);
+      if (cardPos === -1) return;
+
+      state.submitting = true;
+      stopTurnTimer();
+
+      try {
+        const timeline = toArr(g.timeline);
+        const deck = toArr(g.deck);
+        const discard = toArr(g.discard);
+        const roundCleared = toArr(g.roundCleared);
+        const card = CARD_MAP[cid];
+        const ok = !isTimeout && judgePlacement(timeline, cid, slotIdx, cfg.precisionMode);
+
+        const nextHand = myHand.slice();
+        nextHand.splice(cardPos, 1);
+
+        let nextTimeline = timeline.slice();
+        let nextScore = Number(me.score) || 0;
+        let nextCorrect = Number(me.correct) || 0;
+        let nextWrong = Number(me.wrong) || 0;
+        let nextFinishMs = Number(me.finishMs) || 0;
+        let deckExhaustedFinish = false;
+        let reshuffledNote = "";
+
+        const fb = $("play-personal-feedback");
+
+        if (ok) {
+          nextTimeline.push(cid);
+          nextTimeline = sortByTimeline(nextTimeline);
+          nextScore += 10;
+          nextCorrect += 1;
+          state.lastTimelineAddedId = cid;
+          if (fb) {
+            fb.className = "feedback-box ok";
+            fb.innerHTML = `<strong>✅ 答對 +10 分！</strong>「${esc(card.title)}」發生於 <strong>${esc(card.dateLabel)}</strong>。${esc(card.desc)}`;
           }
         } else {
-          nextRoundNum = Math.min(999, nextRoundNum + 1);
-          nextRoundCleared = [];
-          finalTurn = nextOrder[0] || curPid;
-        }
-      }
-
-      updates[`rooms/${rid}/game/deck`] = deck.length ? deck : null;
-      updates[`rooms/${rid}/game/discard`] = discard.length ? discard : null;
-      updates[`rooms/${rid}/game/turnOrder`] = nextOrder.length ? nextOrder : null;
-      updates[`rooms/${rid}/game/currentTurn`] = finalTurn;
-      updates[`rooms/${rid}/game/roundNum`] = nextRoundNum;
-      updates[`rooms/${rid}/game/isTiebreak`] = nextTiebreak;
-      updates[`rooms/${rid}/game/roundCleared`] = nextRoundCleared.length ? nextRoundCleared : null;
-      updates[`rooms/${rid}/game/status`] = nextStatus;
-      updates[`rooms/${rid}/game/endedAt`] = endedAt;
-      updates[`rooms/${rid}/game/winner`] = winner;
-      updates[`rooms/${rid}/game/lastMsg`] = msg.slice(0, 180);
-      updates[`rooms/${rid}/game/turnDeadline`] = (nextStatus === "playing" && cfg.turnSeconds > 0) ? (now + cfg.turnSeconds * 1000) : 0;
-    }
-
-    window.submitPlaySlot = async function (insertIdx) {
-      if (state.busy || !state.selectedCard) return;
-      state.busy = true;
-      try {
-        const rid = state.activeRoomId;
-        const pid = state.activePlayerId;
-        const room = roomsData[rid];
-        const cfg = getRoomConfig(rid);
-        const game = room?.game || {};
-        const playersMap = room?.players || {};
-        const me = playersMap[pid];
-        if (!me || game.status !== "playing" || game.currentTurn !== pid) return;
-
-        const cid = state.selectedCard;
-        const card = CARD_MAP[cid];
-        const tl = sortByTimeline(toArr(game.timeline));
-        const ok = judgePlacement(tl, cid, insertIdx, cfg.precisionMode);
-        const gapHint = ok ? "" : correctGapHint(tl, cid, insertIdx, cfg.precisionMode);
-        const deck = toArr(game.deck);
-        const discard = toArr(game.discard);
-        const myHand = toArr(me.hand).filter(x => x !== cid);
-        const now = Date.now();
-        const who = shortPlayerLabel(me);
-
-        let nextTl = tl.slice();
-        let msg = "";
-        if (ok) {
-          nextTl = sortByTimeline([...tl, cid]);
-          msg = `✅ ${who} 答對！「${card.title}」為 ${card.dateLabel}（+10 分）`;
-        } else {
+          nextWrong += 1;
           discard.push(cid);
-          const dr = drawOneCard(deck, discard, cid);
-          const reshNote = dr.reshuffled ? "（棄牌堆已洗回）" : "";
-          if (dr.cardId) myHand.push(dr.cardId);
-          msg = `❌ ${who} 放錯！「${card.title}」為 ${card.dateLabel}，已棄牌並${dr.cardId ? "補抽 1 張" : "牌庫已空"}${reshNote}`;
-          state.wrongHistory.push({ card, gapHint, roundNum: Number(game.roundNum) || 1 });
+          const gapHint = correctGapHint(timeline, cid, isTimeout ? null : slotIdx, cfg.precisionMode);
+          if (!state.myWrongLog[rid]) state.myWrongLog[rid] = [];
+          state.myWrongLog[rid].push({ cardId: cid, gapHint, at: Date.now(), isTimeout });
+
+          const drawn = drawOneCard(deck, discard, cid);
+          if (drawn.reshuffled) reshuffledNote = "（牌庫抽空，已自動洗回棄牌堆）";
+          if (drawn.cardId) {
+            nextHand.push(drawn.cardId);
+          } else {
+            deckExhaustedFinish = true;
+          }
+
+          if (fb) {
+            fb.className = "feedback-box err";
+            fb.innerHTML = `<strong>${isTimeout ? "⏰ 思考超時！" : "❌ 放錯位置！"}</strong>「${esc(card.title)}」正確年代為 <strong>${esc(card.dateLabel)}</strong>（${esc(gapHint)}）。已棄牌並補抽 1 張${esc(reshuffledNote)}。`;
+          }
         }
 
-        const newScore = (Number(me.score) || 0) + (ok ? 10 : 0);
-        const newCorrect = (Number(me.correct) || 0) + (ok ? 1 : 0);
-        const newWrong = (Number(me.wrong) || 0) + (ok ? 0 : 1);
-        const newStreak = ok ? ((Number(me.streak) || 0) + 1) : 0;
-        const emptied = myHand.length === 0;
-        const newFinishMs = emptied ? Math.max(1, now - (Number(game.startedAt) || now)) : 0;
-
-        const updPlayers = {};
-        Object.keys(playersMap).forEach(k => { updPlayers[k] = { ...playersMap[k] }; });
-        updPlayers[pid] = {
-          ...me,
-          hand: myHand.slice(),
-          score: newScore,
-          correct: newCorrect,
-          wrong: newWrong,
-          streak: newStreak,
-          finished: emptied,
-          finishMs: newFinishMs,
-          lastSeen: now
-        };
+        if (nextHand.length === 0) {
+          if (!roundCleared.includes(pid)) roundCleared.push(pid);
+          if (!nextFinishMs && g.startedAt) nextFinishMs = Math.max(1, Date.now() - Number(g.startedAt));
+        }
 
         const updates = {};
-        updates[`rooms/${rid}/players/${pid}/hand`] = myHand.length ? myHand : null;
-        updates[`rooms/${rid}/players/${pid}/score`] = Math.min(100000, newScore);
-        updates[`rooms/${rid}/players/${pid}/correct`] = Math.min(500, newCorrect);
-        updates[`rooms/${rid}/players/${pid}/wrong`] = Math.min(500, newWrong);
-        updates[`rooms/${rid}/players/${pid}/streak`] = Math.min(500, newStreak);
-        updates[`rooms/${rid}/players/${pid}/finished`] = emptied;
-        updates[`rooms/${rid}/players/${pid}/finishMs`] = newFinishMs;
-        updates[`rooms/${rid}/players/${pid}/lastSeen`] = now;
-        updates[`rooms/${rid}/game/timeline`] = nextTl;
-        updates[`rooms/${rid}/game/lastOk`] = ok;
+        updates[`rooms/${rid}/players/${pid}/hand`] = nextHand;
+        updates[`rooms/${rid}/players/${pid}/score`] = nextScore;
+        updates[`rooms/${rid}/players/${pid}/correct`] = nextCorrect;
+        updates[`rooms/${rid}/players/${pid}/wrong`] = nextWrong;
+        updates[`rooms/${rid}/players/${pid}/finishMs`] = nextFinishMs;
+        updates[`rooms/${rid}/players/${pid}/lastSeen`] = Date.now();
 
-        computeRoundAdvanceUpdates({
-          rid,
-          cfg,
-          game,
-          playersMap: updPlayers,
-          curPid: pid,
-          emptied,
-          justDiscardedId: ok ? null : cid,
-          deck,
-          discard,
-          baseMsg: msg,
-          updates,
-          now
-        });
+        let nextStatus = "playing";
+        let nextTurnOrder = turnOrder.slice();
+        let nextTurnIndex = turnIndex + 1;
+        let nextRoundNum = Number(g.roundNum) || 1;
+        let nextIsTiebreak = !!g.isTiebreak;
+        let nextRoundCleared = roundCleared.slice();
+        let winnerId = g.winner || "";
+        let actionText = ok
+          ? `✅ ${formatPlayerLabel(me)} 放對「${card.title}（${card.dateLabel}）」+10 分！`
+          : `${isTimeout ? "⏰" : "❌"} ${formatPlayerLabel(me)} ${isTimeout ? "超時" : "答錯"}「${card.title}（${card.dateLabel}）」，棄牌補抽 1 張${reshuffledNote}。`;
 
-        await updateRootResilient(updates, ["turnDeadline"]);
-        state.selectedCard = null;
-        state.localFeedback = { roomId: rid, ok, card, gapHint };
-      } catch (e) {
-        showBanner("出牌送出失敗：" + e.message, "err");
+        // 檢核整輪結算、平手單挑加賽或牌庫耗盡結算
+        if (deckExhaustedFinish) {
+          nextStatus = "finished";
+          const simPlayers = getRoomPlayersList(rid).map(p => p.id === pid ? { ...p, score: nextScore, correct: nextCorrect, wrong: nextWrong, finishMs: nextFinishMs } : p);
+          simPlayers.sort(compareByRanking);
+          winnerId = simPlayers[0]?.id || pid;
+          actionText += " 🏁 牌庫與棄牌堆皆已抽空，依分數→正確率→耗時提前結算！";
+        } else if (nextTurnIndex >= nextTurnOrder.length) {
+          if (nextRoundCleared.length === 1) {
+            nextStatus = "finished";
+            winnerId = nextRoundCleared[0];
+            actionText += ` 🏆 ${formatPlayerLabel(room.players?.[winnerId] || me)} 率先清空手牌奪冠！`;
+          } else if (nextRoundCleared.length >= 2) {
+            const dealt = [];
+            let enough = true;
+            for (const tid of nextRoundCleared) {
+              const d = drawOneCard(deck, discard, null);
+              if (!d.cardId) { enough = false; break; }
+              dealt.push({ tid, cardId: d.cardId });
+            }
+            if (enough) {
+              dealt.forEach(item => {
+                updates[`rooms/${rid}/players/${item.tid}/hand`] = [item.cardId];
+              });
+              nextTurnOrder = nextRoundCleared.slice();
+              nextTurnIndex = 0;
+              nextRoundNum += 1;
+              nextIsTiebreak = true;
+              nextRoundCleared = [];
+              actionText += ` 🔥 ${dealt.length} 位同輪清空手牌，進入平手單挑加賽（各加發 1 張）！`;
+            } else {
+              nextStatus = "finished";
+              const tiedPlayers = nextRoundCleared.map(id => {
+                const base = room.players?.[id] || {};
+                return id === pid ? { id, ...base, score: nextScore, correct: nextCorrect, wrong: nextWrong, finishMs: nextFinishMs } : { id, ...base };
+              }).sort(compareByRanking);
+              winnerId = tiedPlayers[0]?.id || nextRoundCleared[0];
+              actionText += " 🏁 牌庫不足以加賽，依分數→正確率→耗時判定冠軍！";
+            }
+          } else {
+            nextTurnIndex = 0;
+            nextRoundNum += 1;
+          }
+        }
+
+        updates[`rooms/${rid}/status`] = nextStatus;
+        updates[`rooms/${rid}/game/timeline`] = nextTimeline;
+        updates[`rooms/${rid}/game/deck`] = deck;
+        updates[`rooms/${rid}/game/discard`] = discard;
+        updates[`rooms/${rid}/game/turnOrder`] = nextTurnOrder;
+        updates[`rooms/${rid}/game/turnIndex`] = nextTurnIndex;
+        updates[`rooms/${rid}/game/roundNum`] = nextRoundNum;
+        updates[`rooms/${rid}/game/isTiebreak`] = nextIsTiebreak;
+        updates[`rooms/${rid}/game/roundCleared`] = nextRoundCleared;
+        updates[`rooms/${rid}/game/turnStartedAt`] = Date.now();
+        updates[`rooms/${rid}/game/winner`] = winnerId;
+        updates[`rooms/${rid}/game/lastAction`] = { text: actionText, ok, cardId: ok ? cid : "", at: Date.now() };
+
+        state.selectedHandCard = null;
+        await db.ref().update(updates);
+      } catch (err) {
+        console.error(err);
+        showBanner(`⚠️ 送出出牌失敗：${err.message}`, "err");
       } finally {
-        state.busy = false;
-      }
-    };
-
-    async function handleTurnTimeout(rid, pid, customReason = "⏱ 思考超時，自動跳過本回合") {
-      if (state.busy) return;
-      state.busy = true;
-      try {
-        const room = roomsData[rid];
-        const cfg = getRoomConfig(rid);
-        const game = room?.game || {};
-        const playersMap = room?.players || {};
-        const target = playersMap[pid];
-        if (!target || game.status !== "playing" || game.currentTurn !== pid) return;
-
-        const now = Date.now();
-        const deck = toArr(game.deck);
-        const discard = toArr(game.discard);
-        const updPlayers = {};
-        Object.keys(playersMap).forEach(k => { updPlayers[k] = { ...playersMap[k] }; });
-
-        const updates = {};
-        updates[`rooms/${rid}/game/lastOk`] = false;
-        computeRoundAdvanceUpdates({
-          rid,
-          cfg,
-          game,
-          playersMap: updPlayers,
-          curPid: pid,
-          emptied: false,
-          justDiscardedId: null,
-          deck,
-          discard,
-          baseMsg: `${customReason}（${shortPlayerLabel(target)}）`,
-          updates,
-          now
-        });
-        await updateRootResilient(updates, ["turnDeadline"]);
-        state.selectedCard = null;
-      } catch (e) {
-        showBanner("跳過回合失敗：" + e.message, "err");
-      } finally {
-        state.busy = false;
+        state.submitting = false;
       }
     }
 
     // =========================================================================
-    // [6] 時間線史實詳解彈窗（#card-detail-modal）與賽後錯題回顧卡（#review-modal）
+    // [V2 PART 2] 史實詳解彈窗（點擊時間線）與賽後錯題回顧卡
     // =========================================================================
-    window.openCardDetailModal = function (idx, source = "play") {
-      const ids = source === "practice"
-        ? sortByTimeline(practice.timeline)
-        : sortByTimeline(toArr(roomsData[state.activeRoomId]?.game?.timeline));
-      if (!ids.length) return;
-      state.detailTimelineIds = ids;
-      state.detailIndex = Math.max(0, Math.min(ids.length - 1, Number(idx) || 0));
+    function openCardDetailModal(cardIds, index) {
+      detailModalCards = cardIds.slice();
+      detailModalIndex = Math.max(0, Math.min(index, detailModalCards.length - 1));
       renderCardDetailModal();
-      $("card-detail-modal").classList.remove("hidden");
-    };
+      $("card-detail-modal")?.classList.remove("hidden");
+    }
 
     function renderCardDetailModal() {
-      const ids = state.detailTimelineIds;
-      const idx = state.detailIndex;
-      const card = CARD_MAP[ids[idx]];
-      if (!card) return;
-      $("detail-card-tag").textContent = card.tag;
-      $("detail-card-pos").textContent = `第 ${idx + 1} / ${ids.length} 張`;
-      $("detail-card-date").textContent = card.dateLabel;
-      $("detail-card-title").textContent = card.title;
-      $("detail-card-desc").textContent = card.desc;
+      const cid = detailModalCards[detailModalIndex];
+      const c = CARD_MAP[cid];
+      if (!c) return;
+      $("detail-card-tag").textContent = c.tag;
+      $("detail-card-pos").textContent = `時間線第 ${detailModalIndex + 1} / ${detailModalCards.length} 張`;
+      $("detail-card-date").textContent = c.dateLabel;
+      $("detail-card-title").textContent = c.title;
+      $("detail-card-desc").textContent = c.desc;
       const noteEl = $("detail-card-note");
-      if (card.dateNote) {
-        noteEl.textContent = `📎 史料備註：${card.dateNote}`;
+      if (c.dateNote) {
+        noteEl.textContent = `📌 史料註記：${c.dateNote}`;
         noteEl.classList.remove("hidden");
       } else {
         noteEl.classList.add("hidden");
       }
-      $("btn-detail-prev").disabled = idx <= 0;
-      $("btn-detail-next").disabled = idx >= ids.length - 1;
+      $("btn-detail-prev").disabled = detailModalIndex <= 0;
+      $("btn-detail-next").disabled = detailModalIndex >= detailModalCards.length - 1;
     }
 
     function closeCardDetailModal() {
-      const modal = $("card-detail-modal");
-      if (modal) modal.classList.add("hidden");
+      $("card-detail-modal")?.classList.add("hidden");
     }
 
-    $("btn-detail-prev").addEventListener("click", () => {
-      if (state.detailIndex > 0) { state.detailIndex--; renderCardDetailModal(); }
-    });
-    $("btn-detail-next").addEventListener("click", () => {
-      if (state.detailIndex < state.detailTimelineIds.length - 1) { state.detailIndex++; renderCardDetailModal(); }
-    });
-    $("btn-detail-close").addEventListener("click", closeCardDetailModal);
-    $("card-detail-modal").addEventListener("click", e => {
-      if (e.target === $("card-detail-modal")) closeCardDetailModal();
-    });
-
     function openReviewModal() {
+      const rid = state.myRoomId;
+      const logs = state.myWrongLog[rid] || [];
       const body = $("review-modal-body");
-      if (!state.wrongHistory.length) {
-        body.innerHTML = '<div class="banner ok">🎉 太厲害了！本局你沒有放錯任何一張卡牌！</div>';
+      if (!logs.length) {
+        body.innerHTML = `<div class="banner ok" style="margin:0">🎉 太厲害了！你本局沒有答錯任何一張卡牌。</div>`;
       } else {
-        body.innerHTML = `<p class="tiny" style="margin:0 0 10px">以下列出你本局曾經放錯的 ${state.wrongHistory.length} 張史實卡牌與正確年代，趁印象深刻記起來吧！</p>` +
-          state.wrongHistory.map((item, i) => `
+        body.innerHTML = logs.map((item, i) => {
+          const c = CARD_MAP[item.cardId];
+          if (!c) return "";
+          return `
             <div class="review-wrong-item">
-              <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap">
-                <strong>${i + 1}. ${esc(item.card.title)}</strong>
-                <span class="pill amber">${esc(item.card.dateLabel)}</span>
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:4px">
+                <strong>#${i + 1} ${esc(c.title)}</strong>
+                <span class="pill ok">${esc(c.dateLabel)}</span>
               </div>
-              <div class="tiny" style="color:#8c2d25;font-weight:700;margin-top:4px">📌 第 ${item.roundNum} 輪：${esc(item.gapHint)}</div>
-              <div class="tiny" style="margin-top:4px;color:var(--ink)">${esc(item.card.desc)}</div>
-            </div>`).join("");
+              <div class="tiny" style="color:var(--err);font-weight:700;margin-bottom:4px">${item.isTimeout ? "⏰ 超時未作答｜" : ""}${esc(item.gapHint)}</div>
+              <div class="tiny" style="color:var(--ink)">${esc(c.desc)}</div>
+            </div>`;
+        }).join("");
       }
-      $("review-modal").classList.remove("hidden");
+      $("review-modal")?.classList.remove("hidden");
     }
 
     function closeReviewModal() {
-      const modal = $("review-modal");
-      if (modal) modal.classList.add("hidden");
+      $("review-modal")?.classList.add("hidden");
     }
-    $("btn-review-close").addEventListener("click", closeReviewModal);
-    $("review-modal").addEventListener("click", e => {
-      if (e.target === $("review-modal")) closeReviewModal();
-    });
 
     // =========================================================================
-    // [7] 教師總控台（手機友善、四桌管理、踢除幽靈、一鍵休眠、跨桌排行、牌庫防爆雷）
+    // [V2 PART 2] 排行榜共用 HTML（預設按平均分排＋切換按總分排）
     // =========================================================================
-    document.querySelectorAll("#view-teacher .tab-btn").forEach(btn => {
-      btn.addEventListener("click", () => switchTeacherTab(btn.dataset.tab));
-    });
-
-    function switchTeacherTab(tab) {
-      document.querySelectorAll("#view-teacher .tab-btn").forEach(b => b.classList.toggle("active", b.dataset.tab === tab));
-      ["rooms", "scores", "cards"].forEach(t => $(`t-tab-${t}`).classList.toggle("hidden", t !== tab));
-      if (tab === "rooms") renderTeacherRooms();
-      if (tab === "scores") renderTeacherScores();
-      if (tab === "cards") renderTeacherCardPreview();
+    function buildSquadBarsHtml(title, playersList, sortMode, scopeKey) {
+      const rows = computeSquadStats(playersList, sortMode);
+      if (!rows.length) return "";
+      const maxVal = Math.max(1, ...rows.map(r => sortMode === "sum" ? r.sum : r.avg));
+      return `
+        <div class="card">
+          <div class="sort-bar-head">
+            <h3 style="margin:0">${esc(title)}</h3>
+            <div class="sort-toggle">
+              <button type="button" class="preset-chip ${sortMode === "avg" ? "active" : ""}" data-sq-sort="avg" data-scope="${scopeKey}">按平均分排（預設）</button>
+              <button type="button" class="preset-chip ${sortMode === "sum" ? "active" : ""}" data-sq-sort="sum" data-scope="${scopeKey}">按總分排</button>
+            </div>
+          </div>
+          ${rows.map(r => {
+            const val = sortMode === "sum" ? r.sum : r.avg;
+            const pct = Math.max(6, Math.round((val / maxVal) * 100));
+            return `
+              <div class="bar-row">
+                <div class="bar-label"><span class="pill squad-tag-${r.squad}">${esc(SQUAD_NAMES[r.squad])}</span></div>
+                <div class="bar-track"><div class="bar-fill" style="width:${pct}%;background:${SQUAD_COLORS[r.squad]}"></div></div>
+                <div class="bar-val">均分 ${r.avg}｜總分 ${r.sum}（${r.count} 席）</div>
+              </div>`;
+          }).join("")}
+        </div>`;
     }
 
-    function getTeacherDraft(rid) {
-      if (!teacherDrafts[rid]) {
-        const cfg = getRoomConfig(rid);
-        teacherDrafts[rid] = { ...cfg, themeKeys: cfg.themeKeys.slice() };
-      }
-      return teacherDrafts[rid];
-    }
-
-    window.applyAllRoomsPreset = async function (presetKey) {
-      try {
-        let usedFallback = false;
-        for (const rid of ROOM_IDS) {
-          const draft = getTeacherDraft(rid);
-          if (presetKey === "split") {
-            draft.themeKeys = DEFAULT_ROOM_CONFIG[rid].themeKeys.slice();
-            draft.title = DEFAULT_ROOM_CONFIG[rid].title;
-          } else {
-            const preset = THEME_PRESETS.find(p => p.key === presetKey);
-            if (!preset) return;
-            draft.themeKeys = preset.keys.slice();
-          }
-          const res = await writeRoomConfigResilient(rid, draft);
-          if (res.usedFallback) usedFallback = true;
-        }
-        renderTeacherRooms();
-        showBanner(
-          usedFallback
-            ? "✅ 已套用四桌主題（部分進階欄位因舊版 Firebase 規則已採相容降級儲存，更新 rules 後即全面雲端同步）。"
-            : "✅ 已一鍵套用並同步四桌主題設定！",
-          "ok"
-        );
-      } catch (e) {
-        showBanner("套用四桌主題失敗：" + e.message, "err");
-      }
-    };
-
-    window.toggleDraftTheme = function (rid, themeKey) {
-      const d = getTeacherDraft(rid);
-      const has = d.themeKeys.includes(themeKey);
-      if (has && d.themeKeys.length === 1) {
-        showBanner("每桌至少需保留 1 個主題！", "err");
-        return;
-      }
-      d.themeKeys = has ? d.themeKeys.filter(k => k !== themeKey) : normalizeThemeKeys([...d.themeKeys, themeKey]);
-      renderTeacherRooms();
-    };
-
-    window.applyDraftPreset = function (rid, presetKey) {
-      const p = THEME_PRESETS.find(x => x.key === presetKey);
-      if (!p) return;
-      getTeacherDraft(rid).themeKeys = p.keys.slice();
-      renderTeacherRooms();
-    };
-
-    window.updateDraftField = function (rid, field, value) {
-      const d = getTeacherDraft(rid);
-      if (field === "handSize" || field === "turnSeconds") d[field] = Number(value);
-      else d[field] = value;
-      if (field === "handSize" || field === "mode") updateTeacherRoomLiveCard(rid);
-    };
-
-    function renderTeacherRooms() {
-      $("t-rooms-grid").innerHTML = ROOM_IDS.map(rid => {
-        const d = getTeacherDraft(rid);
-        const totalCards = deckByThemes(d.themeKeys).length;
-        return `<div class="card" id="t-room-card-${rid}">
-          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px">
-            <div style="display:flex;align-items:center;gap:8px">
-              <strong style="font-size:1.12rem;color:var(--pine)">${rid}</strong>
-              <span class="pill" id="t-status-${rid}">⏳ 等待中</span>
-            </div>
-            <button type="button" class="btn btn-outline btn-sm" onclick="openRoomQrModal('${rid}')">📱 展開 QR</button>
-          </div>
-
-          <div class="form-row">
-            <label>桌次名稱</label>
-            <input type="text" value="${esc(d.title)}" maxlength="32" oninput="updateDraftField('${rid}','title',this.value)" />
-          </div>
-
-          <div class="grid-2" style="gap:8px">
-            <div class="form-row">
-              <label>賽制模式</label>
-              <select onchange="updateDraftField('${rid}','mode',this.value)">
-                <option value="solo"${d.mode === "solo" ? " selected" : ""}>🎯 個人賽</option>
-                <option value="team"${d.mode === "team" ? " selected" : ""}>🤝 小隊賽</option>
-              </select>
-            </div>
-            <div class="form-row">
-              <label>預設發牌數</label>
-              <select onchange="updateDraftField('${rid}','handSize',this.value)">
-                ${[3, 4, 5, 6, 7, 8].map(n => `<option value="${n}"${d.handSize === n ? " selected" : ""}>${n} 張手牌</option>`).join("")}
-              </select>
-            </div>
-          </div>
-
-          <div class="grid-2" style="gap:8px">
-            <div class="form-row">
-              <label>⏱ 倒數計時器（選配）</label>
-              <select onchange="updateDraftField('${rid}','turnSeconds',this.value)">
-                <option value="0"${d.turnSeconds === 0 ? " selected" : ""}>關閉（不限時）</option>
-                <option value="30"${d.turnSeconds === 30 ? " selected" : ""}>30 秒／回合</option>
-                <option value="45"${d.turnSeconds === 45 ? " selected" : ""}>45 秒／回合</option>
-                <option value="60"${d.turnSeconds === 60 ? " selected" : ""}>60 秒／回合</option>
-              </select>
-            </div>
-            <div class="form-row">
-              <label>📅 日期判定精度</label>
-              <select onchange="updateDraftField('${rid}','precisionMode',this.value)">
-                <option value="year"${d.precisionMode === "year" ? " selected" : ""}>一般（比對年份）</option>
-                <option value="exact"${d.precisionMode === "exact" ? " selected" : ""}>進階（比對年月日）</option>
-              </select>
-            </div>
-          </div>
-
-          <div class="form-row" style="margin-bottom:6px">
-            <label>本桌主題（已選 ${totalCards} 張）</label>
-            <div class="preset-row">
-              ${THEME_PRESETS.map(p => `<button type="button" class="preset-chip${sameKeySet(d.themeKeys, p.keys) ? " active" : ""}" onclick="applyDraftPreset('${rid}','${p.key}')">${p.label}</button>`).join("")}
-            </div>
-            <div class="toggle-grid">
-              ${THEME_KEYS.map(k => `<button type="button" class="theme-toggle${d.themeKeys.includes(k) ? " on" : ""}" onclick="toggleDraftTheme('${rid}','${k}')">${THEMES[k].short}<span class="cnt">${countByTheme(k)}</span></button>`).join("")}
-            </div>
-          </div>
-
-          <div id="t-est-${rid}" class="deck-est ok"></div>
-          <div id="t-players-${rid}" class="player-chip-list"></div>
-
-          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px" id="t-actions-${rid}">
-            <button type="button" class="btn btn-outline btn-sm" onclick="saveRoomSettings('${rid}')">💾 儲存設定</button>
-            <button type="button" class="btn btn-primary btn-sm" onclick="startRoomGame('${rid}')">▶ 開始遊戲</button>
-            <button type="button" class="btn btn-amber btn-sm hidden" id="t-skip-${rid}" onclick="teacherSkipTurn('${rid}')">⏭ 跳過此回合</button>
-            <button type="button" class="btn btn-subtle btn-sm hidden" id="t-end-${rid}" onclick="endRoomGame('${rid}')">⏹ 結束本局</button>
-            <button type="button" class="btn btn-danger btn-sm" onclick="resetRoom('${rid}')">🔄 重置</button>
+    function buildRoomLeaderboardHtml(rid, sortMode, scopeKey) {
+      const players = getRoomPlayersList(rid).sort(compareByRanking);
+      const squadCard = buildSquadBarsHtml("🏁 本桌小隊排行", players, sortMode, scopeKey);
+      const tableHtml = `
+        <div class="card">
+          <h3 style="margin-top:0">📋 本桌成績明細</h3>
+          <div class="tbl-scroll">
+            <table>
+              <thead><tr><th>名次</th><th>小隊／選手</th><th>分數</th><th>對／錯</th><th>正確率</th><th>剩餘手牌</th><th>完賽耗時</th></tr></thead>
+              <tbody>
+                ${players.length ? players.map((p, i) => `
+                  <tr>
+                    <td><strong>#${i + 1}</strong></td>
+                    <td><span class="pill squad-tag-${p.squad}" style="margin-right:4px">隊${p.squad}</span>${esc(formatPlayerLabel(p))}</td>
+                    <td><strong>${Number(p.score) || 0}</strong></td>
+                    <td>${Number(p.correct) || 0} / ${Number(p.wrong) || 0}</td>
+                    <td>${accuracyText(p)}</td>
+                    <td>${toArr(p.hand).length}</td>
+                    <td>${fmtSec(p.finishMs)}</td>
+                  </tr>`).join("") : `<tr><td colspan="7" class="muted">尚無參賽紀錄</td></tr>`}
+              </tbody>
+            </table>
           </div>
         </div>`;
+      return squadCard + tableHtml;
+    }
+
+    function bindSquadSortButtons(container, scopeKey) {
+      container.querySelectorAll(`[data-sq-sort][data-scope="${scopeKey}"]`).forEach(btn => {
+        btn.addEventListener("click", () => {
+          if (scopeKey === "inline") {
+            state.inlineSquadSort = btn.dataset.sqSort;
+            renderPlayView();
+          } else if (scopeKey === "teacher") {
+            state.teacherSquadSort = btn.dataset.sqSort;
+            renderTeacherScoresTab();
+          }
+        });
+      });
+    }
+
+    // =========================================================================
+    // [V2 PART 2] 教師總控台（四桌設定、踢除幽靈玩家、一鍵休眠、牌庫掃描與 CSV）
+    // =========================================================================
+    function switchTeacherTab(tab) {
+      state.teacherTab = tab;
+      document.querySelectorAll("#view-teacher .tab-btn").forEach(b => {
+        b.classList.toggle("active", b.dataset.tab === tab);
+      });
+      $("t-tab-rooms").classList.toggle("hidden", tab !== "rooms");
+      $("t-tab-scores").classList.toggle("hidden", tab !== "scores");
+      $("t-tab-cards").classList.toggle("hidden", tab !== "cards");
+      renderTeacherView();
+    }
+
+    function renderTeacherView() {
+      if (state.teacherTab === "rooms") renderTeacherRoomsTab();
+      else if (state.teacherTab === "scores") renderTeacherScoresTab();
+      else if (state.teacherTab === "cards") renderTeacherCardsTab();
+    }
+
+    function renderTeacherRoomsTab() {
+      const grid = $("t-rooms-grid");
+      if (!grid) return;
+
+      grid.innerHTML = ROOM_IDS.map(rid => {
+        const cfg = getRoomConfig(rid);
+        const room = getRoomData(rid);
+        const players = getRoomPlayersList(rid);
+        const totalCards = deckByThemes(cfg.themeKeys).length;
+        const est = computeHandEstimate(totalCards, players.length, cfg.handSize);
+        const st = room.status || "waiting";
+        const stLabel = { waiting: "等待中", playing: "進行中", finished: "已結算", ended: "已休眠" }[st] || st;
+
+        const estText = players.length === 0
+          ? `在場 0 席｜可用牌 ${est.usable} 張（已扣起點）→ 預設發 ${cfg.handSize} 張`
+          : (est.level === "err"
+            ? `⛔ 牌數不足！在場 ${players.length} 席但僅剩 ${est.usable} 張（連每人 1 張都不夠），請加勾主題！`
+            : (est.level === "warn"
+              ? `⚠️ 在場 ${players.length} 席｜可用 ${est.usable} 張 → 開局將自動調降為每人 ${est.actual} 張`
+              : `✅ 在場 ${players.length} 席｜可用 ${est.usable} 張 → 每人 ${est.actual} 張（備牌 ${est.spare} 張）`));
+
+        return `
+          <div class="card" data-room-card="${rid}">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:8px">
+              <strong style="font-size:1.05rem;color:var(--pine-dark)">${rid}｜${esc(cfg.title)}</strong>
+              <span class="pill ${st === "playing" ? "ok" : (st === "ended" ? "err" : "amber")}">${stLabel}</span>
+            </div>
+
+            <div class="grid-2" style="gap:8px;margin-bottom:8px">
+              <div>
+                <label class="tiny">賽制模式</label>
+                <select data-cfg-mode="${rid}">
+                  <option value="solo" ${cfg.mode === "solo" ? "selected" : ""}>個人賽（每人一台）</option>
+                  <option value="team" ${cfg.mode === "team" ? "selected" : ""}>小隊賽（共用一台）</option>
+                </select>
+              </div>
+              <div>
+                <label class="tiny">預設手牌數</label>
+                <select data-cfg-hand="${rid}">
+                  ${[3, 4, 5].map(n => `<option value="${n}" ${cfg.handSize === n ? "selected" : ""}>${n} 張${n === 3 ? "（預設）" : ""}</option>`).join("")}
+                </select>
+              </div>
+            </div>
+
+            <div class="grid-2" style="gap:8px;margin-bottom:8px">
+              <div>
+                <label class="tiny">單回合倒數計時</label>
+                <select data-cfg-timer="${rid}">
+                  <option value="0" ${cfg.turnSeconds === 0 ? "selected" : ""}>關閉（不限時）</option>
+                  <option value="30" ${cfg.turnSeconds === 30 ? "selected" : ""}>30 秒</option>
+                  <option value="45" ${cfg.turnSeconds === 45 ? "selected" : ""}>45 秒</option>
+                  <option value="60" ${cfg.turnSeconds === 60 ? "selected" : ""}>60 秒</option>
+                </select>
+              </div>
+              <div>
+                <label class="tiny">日期判定精度</label>
+                <select data-cfg-precision="${rid}">
+                  <option value="year" ${cfg.precisionMode === "year" ? "selected" : ""}>一般版（同年皆對）</option>
+                  <option value="exact" ${cfg.precisionMode === "exact" ? "selected" : ""}>進階版（比對月日）</option>
+                </select>
+              </div>
+            </div>
+
+            <div style="margin-bottom:8px">
+              <label class="tiny">本桌題庫主題（複選）</label>
+              <div class="toggle-grid">
+                ${THEME_KEYS.map(k => {
+                  const on = cfg.themeKeys.includes(k);
+                  return `<button type="button" class="theme-toggle ${on ? "on" : ""}" data-cfg-theme="${rid}" data-tk="${k}">${esc(THEMES[k].short)} <span class="cnt">${countByTheme(k)}</span></button>`;
+                }).join("")}
+              </div>
+            </div>
+
+            <div class="deck-est ${est.level}">${estText}</div>
+
+            <div style="margin:8px 0">
+              <div class="tiny" style="font-weight:700;margin-bottom:4px">在場名單（點 ✕ 可踢除幽靈／離席玩家）：</div>
+              <div class="player-chip-list">
+                ${players.length ? players.map(p => `
+                  <span class="player-kick-chip sq-border-${p.squad}">
+                    ${esc(formatPlayerLabel(p))}（${Number(p.score) || 0}分）
+                    <button type="button" class="kick-btn" data-kick-room="${rid}" data-kick-pid="${esc(p.id)}" title="移除此玩家">✕</button>
+                  </span>`).join("") : `<span class="tiny">尚無人加入</span>`}
+              </div>
+            </div>
+
+            <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px">
+              <button type="button" class="btn btn-primary btn-sm" data-act-start="${rid}">▶ 開始遊戲</button>
+              <button type="button" class="btn btn-amber btn-sm" data-act-end="${rid}">⏹ 結束本局</button>
+              <button type="button" class="btn btn-outline btn-sm" data-act-zero="${rid}">🔄 歸零重比</button>
+              <button type="button" class="btn btn-danger btn-sm" data-act-clear="${rid}">🗑 清空重置</button>
+              <button type="button" class="btn btn-subtle btn-sm" data-act-qr="${rid}">📲 QR</button>
+            </div>
+          </div>`;
       }).join("");
 
-      ROOM_IDS.forEach(updateTeacherRoomLiveCard);
-    }
-
-    function updateTeacherRoomLiveCard(rid) {
-      const stEl = $(`t-status-${rid}`);
-      if (!stEl) return;
-      const d = getTeacherDraft(rid);
-      const room = roomsData[rid] || {};
-      const game = room.game || {};
-      const players = Object.values(room.players || {});
-      const st = game.status || "lobby";
-
-      stEl.textContent = st === "playing"
-        ? (game.isTiebreak ? `⚔️ 加賽 R${game.roundNum || 2}` : `🟢 進行中 R${game.roundNum || 1}`)
-        : (st === "ended" ? (isSleepGame(game) ? "🌙 已休眠結束" : "🏁 已結束") : "⏳ 等待加入");
-      stEl.className = "pill " + (st === "playing" ? "ok" : (st === "ended" ? "amber" : ""));
-
-      const est = computeHandEstimate(deckByThemes(d.themeKeys).length, players.length, d.handSize);
-      const estEl = $(`t-est-${rid}`);
-      if (estEl) {
-        estEl.className = `deck-est ${est.level}`;
-        if (players.length === 0) {
-          estEl.textContent = `📦 可用牌 ${est.usable} 張（扣 1 張起始牌）｜目前尚無人加入。`;
-        } else if (est.level === "err") {
-          estEl.textContent = `⚠️ 牌數不足！${players.length} 位玩家需要至少 ${players.length + 1} 張，請多勾選主題！`;
-        } else if (est.level === "warn") {
-          estEl.textContent = `⚠️ 人數較多（${players.length}），開賽時將自動調降為每人 ${est.actual} 張（原設定 ${d.handSize} 張）。`;
-        } else {
-          estEl.textContent = `✅ 已加入 ${players.length} ${d.mode === "solo" ? "人" : "隊"}｜每人發 ${est.actual} 張，牌庫尚餘 ${est.spare} 張可補抽。`;
-        }
-      }
-
-      const skipBtn = $(`t-skip-${rid}`);
-      const endBtn = $(`t-end-${rid}`);
-      if (skipBtn) skipBtn.classList.toggle("hidden", st !== "playing");
-      if (endBtn) endBtn.classList.toggle("hidden", st !== "playing");
-
-      const plEl = $(`t-players-${rid}`);
-      if (plEl) {
-        if (!players.length) {
-          plEl.innerHTML = '<span class="tiny">尚無加入名單（加入後可點 ✕ 踢除幽靈玩家）</span>';
-        } else {
-          plEl.innerHTML = players
-            .slice()
-            .sort((a, b) => a.squad - b.squad || (a.seatNo || 0) - (b.seatNo || 0))
-            .map(p => {
-              const turnMark = (st === "playing" && game.currentTurn === p.id) ? "▶ " : "";
-              return `<span class="player-kick-chip sq-border-${p.squad}">
-                <span>${turnMark}${esc(shortPlayerLabel(p))}（${p.score || 0}分）</span>
-                <button type="button" class="kick-btn" title="踢除離席或重複加入的玩家" onclick="kickPlayer('${rid}','${esc(p.id)}')">✕</button>
-              </span>`;
-            }).join("");
-        }
-      }
-    }
-
-    window.saveRoomSettings = async function (rid) {
-      try {
-        const d = getTeacherDraft(rid);
-        const res = await writeRoomConfigResilient(rid, d);
-        showBanner(
-          res.usedFallback
-            ? `✅ ${rid} 已儲存（進階參數待新版 database.rules.json 套用後即可全雲端同步）。`
-            : `✅ ${rid} 設定已儲存並即時同步！`,
-          "ok"
-        );
-      } catch (e) {
-        showBanner(`儲存 ${rid} 失敗：${e.message}`, "err");
-      }
-    };
-
-    window.startRoomGame = async function (rid) {
-      try {
-        ensureFirebaseOnline();
-        const d = getTeacherDraft(rid);
-        await writeRoomConfigResilient(rid, d);
-
-        const room = roomsData[rid] || {};
-        const players = Object.values(room.players || {});
-        if (players.length < 1) {
-          showBanner(`${rid} 目前沒有任何玩家加入，無法開始遊戲！`, "err");
-          return;
-        }
-        const pool = shuffle(deckByThemes(d.themeKeys));
-        const est = computeHandEstimate(pool.length, players.length, d.handSize);
-        if (est.actual < 1) {
-          showBanner(`${rid} 牌庫張數不足以發牌給 ${players.length} 人，請多勾選幾個主題！`, "err");
-          return;
-        }
-
-        const anchorCard = pool.shift();
-        const turnOrder = shuffle(players.map(p => p.id));
-        const now = Date.now();
-        const updates = {};
-
-        turnOrder.forEach(pid => {
-          const hand = pool.splice(0, est.actual);
-          updates[`rooms/${rid}/players/${pid}/hand`] = hand;
-          updates[`rooms/${rid}/players/${pid}/score`] = 0;
-          updates[`rooms/${rid}/players/${pid}/correct`] = 0;
-          updates[`rooms/${rid}/players/${pid}/wrong`] = 0;
-          updates[`rooms/${rid}/players/${pid}/streak`] = 0;
-          updates[`rooms/${rid}/players/${pid}/finished`] = false;
-          updates[`rooms/${rid}/players/${pid}/finishMs`] = 0;
-        });
-
-        updates[`rooms/${rid}/game/status`] = "playing";
-        updates[`rooms/${rid}/game/timeline`] = [anchorCard];
-        updates[`rooms/${rid}/game/deck`] = pool.length ? pool : null;
-        updates[`rooms/${rid}/game/discard`] = null;
-        updates[`rooms/${rid}/game/turnOrder`] = turnOrder;
-        updates[`rooms/${rid}/game/currentTurn`] = turnOrder[0];
-        updates[`rooms/${rid}/game/roundNum`] = 1;
-        updates[`rooms/${rid}/game/isTiebreak`] = false;
-        updates[`rooms/${rid}/game/roundCleared`] = null;
-        updates[`rooms/${rid}/game/startedAt`] = now;
-        updates[`rooms/${rid}/game/endedAt`] = 0;
-        updates[`rooms/${rid}/game/winner`] = "";
-        updates[`rooms/${rid}/game/lastOk`] = true;
-        updates[`rooms/${rid}/game/lastMsg`] = `🚀 比賽開始！起始事件為「${CARD_MAP[anchorCard].title}（${CARD_MAP[anchorCard].year}）」，請由 ${shortPlayerLabel(room.players[turnOrder[0]])} 先出牌！`;
-        updates[`rooms/${rid}/game/sleepMode`] = null;
-        updates[`rooms/${rid}/game/turnDeadline`] = d.turnSeconds > 0 ? (now + d.turnSeconds * 1000) : 0;
-
-        await updateRootResilient(updates, ["sleepMode", "turnDeadline"]);
-        showBanner(`🚀 ${rid} 已開賽（每人發 ${est.actual} 張，牌庫餘 ${pool.length} 張）！`, "ok");
-      } catch (e) {
-        showBanner(`啟動 ${rid} 失敗：${e.message}`, "err");
-      }
-    };
-
-    window.teacherSkipTurn = async function (rid) {
-      const game = roomsData[rid]?.game || {};
-      if (game.status !== "playing" || !game.currentTurn) return;
-      const curP = roomsData[rid]?.players?.[game.currentTurn];
-      if (!confirm(`確定要強制跳過「${shortPlayerLabel(curP)}」的目前回合嗎？`)) return;
-      await handleTurnTimeout(rid, game.currentTurn, "⏭ 教師強制跳過回合");
-      showBanner(`已跳過 ${rid} 目前出牌者的回合。`, "ok");
-    };
-
-    window.endRoomGame = async function (rid) {
-      if (!confirm(`確定要立即結束 ${rid} 並進行目前分數結算嗎？`)) return;
-      try {
-        ensureFirebaseOnline();
-        const players = Object.values(roomsData[rid]?.players || {}).sort(compareByRanking);
-        const top = players[0];
-        const winner = top
-          ? `教師提早結算｜目前領先「${shortPlayerLabel(top)}」（${top.score || 0} 分）`.slice(0, 118)
-          : "教師已提早結束本局。";
-        const updates = {};
-        updates[`rooms/${rid}/game/status`] = "ended";
-        updates[`rooms/${rid}/game/endedAt`] = Date.now();
-        updates[`rooms/${rid}/game/winner`] = winner;
-        updates[`rooms/${rid}/game/isTiebreak`] = false;
-        updates[`rooms/${rid}/game/turnDeadline`] = 0;
-        await updateRootResilient(updates, ["turnDeadline"]);
-        showBanner(`🏁 ${rid} 已結算結束！`, "ok");
-      } catch (e) {
-        showBanner(`結束 ${rid} 失敗：${e.message}`, "err");
-      }
-    };
-
-    window.resetRoom = async function (rid) {
-      const clearPlayers = confirm(`重置 ${rid} 回等待大廳：\n按「確定」→ 清空本桌所有玩家名單與分數\n按「取消」→ 僅重置賽局回大廳（保留玩家名單）？`);
-      if (!confirm(`再次確認：要將 ${rid} ${clearPlayers ? "「清空玩家並重置」" : "「保留玩家並重置回大廳」"}嗎？`)) return;
-      try {
-        ensureFirebaseOnline();
-        const updates = {};
-        updates[`rooms/${rid}/game`] = {
-          status: "lobby",
-          timeline: null,
-          deck: null,
-          discard: null,
-          turnOrder: null,
-          currentTurn: "",
-          roundNum: 1,
-          isTiebreak: false,
-          roundCleared: null,
-          startedAt: 0,
-          endedAt: 0,
-          winner: "",
-          lastMsg: "",
-          lastOk: true
-        };
-        if (clearPlayers) {
-          updates[`rooms/${rid}/players`] = null;
-        } else {
-          Object.keys(roomsData[rid]?.players || {}).forEach(pid => {
-            updates[`rooms/${rid}/players/${pid}/hand`] = null;
-            updates[`rooms/${rid}/players/${pid}/score`] = 0;
-            updates[`rooms/${rid}/players/${pid}/correct`] = 0;
-            updates[`rooms/${rid}/players/${pid}/wrong`] = 0;
-            updates[`rooms/${rid}/players/${pid}/streak`] = 0;
-            updates[`rooms/${rid}/players/${pid}/finished`] = false;
-            updates[`rooms/${rid}/players/${pid}/finishMs`] = 0;
-          });
-        }
-        await db.ref().update(updates);
-        showBanner(`🔄 ${rid} 已重置回等待大廳！`, "ok");
-      } catch (e) {
-        showBanner(`重置 ${rid} 失敗：${e.message}`, "err");
-      }
-    };
-
-    window.kickPlayer = async function (rid, pid) {
-      const room = roomsData[rid] || {};
-      const target = room.players?.[pid];
-      if (!target) return;
-      if (!confirm(`確定要從 ${rid} 移除「${formatPlayerLabel(target)}」嗎？`)) return;
-      try {
-        ensureFirebaseOnline();
-        const cfg = getRoomConfig(rid);
-        const game = room.game || {};
-        const updates = {};
-        updates[`rooms/${rid}/players/${pid}`] = null;
-
-        if (game.status === "playing") {
-          const oldOrder = toArr(game.turnOrder);
-          const removedIdx = oldOrder.indexOf(pid);
-          const newOrder = oldOrder.filter(id => id !== pid);
-          const newRC = toArr(game.roundCleared).filter(id => id !== pid);
-          const now = Date.now();
-
-          if (newOrder.length === 0) {
-            updates[`rooms/${rid}/game/status`] = "ended";
-            updates[`rooms/${rid}/game/endedAt`] = now;
-            updates[`rooms/${rid}/game/turnOrder`] = null;
-            updates[`rooms/${rid}/game/currentTurn`] = "";
-            updates[`rooms/${rid}/game/roundCleared`] = null;
-            updates[`rooms/${rid}/game/winner`] = "本桌所有玩家皆已離席，自動結束本局。";
+      grid.querySelectorAll("[data-cfg-mode]").forEach(sel => {
+        sel.addEventListener("change", () => updateRoomConfigField(sel.dataset.cfgMode, { mode: sel.value }));
+      });
+      grid.querySelectorAll("[data-cfg-hand]").forEach(sel => {
+        sel.addEventListener("change", () => updateRoomConfigField(sel.dataset.cfgHand, { handSize: Number(sel.value) }));
+      });
+      grid.querySelectorAll("[data-cfg-timer]").forEach(sel => {
+        sel.addEventListener("change", () => updateRoomConfigField(sel.dataset.cfgTimer, { turnSeconds: Number(sel.value) }));
+      });
+      grid.querySelectorAll("[data-cfg-precision]").forEach(sel => {
+        sel.addEventListener("change", () => updateRoomConfigField(sel.dataset.cfgPrecision, { precisionMode: sel.value }));
+      });
+      grid.querySelectorAll("[data-cfg-theme]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const rid = btn.dataset.cfgTheme;
+          const tk = btn.dataset.tk;
+          const cur = getRoomConfig(rid).themeKeys.slice();
+          const idx = cur.indexOf(tk);
+          if (idx >= 0) {
+            if (cur.length <= 1) return alert("至少須保留 1 個主題！");
+            cur.splice(idx, 1);
           } else {
-            updates[`rooms/${rid}/game/turnOrder`] = newOrder;
-            updates[`rooms/${rid}/game/roundCleared`] = newRC.length ? newRC : null;
-            if (game.currentTurn === pid) {
-              const nextIdx = removedIdx >= 0 ? (removedIdx % newOrder.length) : 0;
-              updates[`rooms/${rid}/game/currentTurn`] = newOrder[nextIdx];
-              updates[`rooms/${rid}/game/turnDeadline`] = cfg.turnSeconds > 0 ? (now + cfg.turnSeconds * 1000) : 0;
-            }
-            updates[`rooms/${rid}/game/lastMsg`] = `🧹 教師已移除離席玩家「${shortPlayerLabel(target)}」，比賽繼續！`;
-            updates[`rooms/${rid}/game/lastOk`] = true;
+            cur.push(tk);
+          }
+          saveRoomThemes(rid, cur);
+        });
+      });
+
+      grid.querySelectorAll("[data-kick-pid]").forEach(btn => {
+        btn.addEventListener("click", () => kickPlayer(btn.dataset.kickRoom, btn.dataset.kickPid));
+      });
+
+      grid.querySelectorAll("[data-act-start]").forEach(b => b.addEventListener("click", () => startRoomGame(b.dataset.actStart)));
+      grid.querySelectorAll("[data-act-end]").forEach(b => b.addEventListener("click", () => endRoomGame(b.dataset.actEnd)));
+      grid.querySelectorAll("[data-act-zero]").forEach(b => b.addEventListener("click", () => resetScoresOnly(b.dataset.actZero)));
+      grid.querySelectorAll("[data-act-clear]").forEach(b => b.addEventListener("click", () => clearRoomAll(b.dataset.actClear)));
+      grid.querySelectorAll("[data-act-qr]").forEach(b => b.addEventListener("click", () => openRoomQrModal(b.dataset.actQr)));
+    }
+
+    async function updateRoomConfigField(rid, patch) {
+      if (!db) return;
+      try {
+        await db.ref(`rooms/${rid}/config`).update(patch);
+      } catch (err) {
+        alert("更新設定失敗：" + err.message);
+      }
+    }
+
+    async function saveRoomThemes(rid, keys) {
+      const norm = normalizeThemeKeys(keys);
+      saveLocalThemeFallback(rid, norm);
+      const themesObj = {};
+      THEME_KEYS.forEach(k => { themesObj[k] = norm.includes(k); });
+      await updateRoomConfigField(rid, {
+        themes: themesObj,
+        theme: norm.length === 1 ? norm[0] : "all"
+      });
+    }
+
+    async function applyAllRoomsPreset(presetKey) {
+      if (!db) return;
+      if (presetKey === "split") {
+        for (const rid of ROOM_IDS) {
+          await saveRoomThemes(rid, DEFAULT_ROOM_CONFIG[rid].themeKeys);
+        }
+        showBanner("✅ 已恢復 T1～T4 各桌獨立預設主題。", "ok");
+        setTimeout(() => showBanner(""), 2500);
+        return;
+      }
+      const preset = THEME_PRESETS.find(p => p.key === presetKey);
+      if (!preset) return;
+      for (const rid of ROOM_IDS) {
+        await saveRoomThemes(rid, preset.keys);
+      }
+      showBanner(`✅ 已將四桌統一套用：${preset.label}`, "ok");
+      setTimeout(() => showBanner(""), 2500);
+    }
+    window.applyAllRoomsPreset = applyAllRoomsPreset;
+
+    async function kickPlayer(rid, pid) {
+      const room = getRoomData(rid);
+      const p = room.players?.[pid];
+      if (!p) return;
+      if (!confirm(`確定要從 ${rid} 移除「${formatPlayerLabel(p)}」嗎？`)) return;
+
+      const updates = {};
+      updates[`rooms/${rid}/players/${pid}`] = null;
+
+      if (room.status === "playing" && room.game) {
+        const order = toArr(room.game.turnOrder);
+        const pos = order.indexOf(pid);
+        if (pos >= 0) {
+          order.splice(pos, 1);
+          if (order.length === 0) {
+            updates[`rooms/${rid}/status`] = "waiting";
+            updates[`rooms/${rid}/game/turnOrder`] = [];
+            updates[`rooms/${rid}/game/turnIndex`] = 0;
+          } else {
+            let nextIdx = Number(room.game.turnIndex) || 0;
+            if (pos < nextIdx) nextIdx = Math.max(0, nextIdx - 1);
+            if (nextIdx >= order.length) nextIdx = 0;
+            updates[`rooms/${rid}/game/turnOrder`] = order;
+            updates[`rooms/${rid}/game/turnIndex`] = nextIdx;
+            updates[`rooms/${rid}/game/turnStartedAt`] = Date.now();
           }
         }
-        await updateRootResilient(updates, ["turnDeadline"]);
-        showBanner(`已從 ${rid} 移除 ${shortPlayerLabel(target)}。`, "ok");
-      } catch (e) {
-        showBanner("移除玩家失敗：" + e.message, "err");
+        const cleared = toArr(room.game.roundCleared).filter(x => x !== pid);
+        updates[`rooms/${rid}/game/roundCleared`] = cleared;
       }
-    };
 
-    // 一鍵結束所有遊戲（休眠省流量）
-    $("btn-sleep-all-rooms").addEventListener("click", async () => {
-      if (!confirm("🛑 確定要「一鍵結束所有遊戲（休眠省流量）」嗎？\n\n將會：\n1. 將 T1～T4 全部設為已結束\n2. 讓所有學生平板與投影畫面自動解除監聽並斷線（.off() + goOffline()）\n3. 您仍可繼續點擊「匯出 CSV」保存本節課成績！")) return;
-      if (!confirm("二次確認：確定本節課已結束，要通知全場進入休眠省流量模式？")) return;
       try {
-        ensureFirebaseOnline();
-        const now = Date.now();
-        const updates = {};
-        ROOM_IDS.forEach(rid => {
-          updates[`rooms/${rid}/game/status`] = "ended";
-          updates[`rooms/${rid}/game/endedAt`] = now;
-          updates[`rooms/${rid}/game/isTiebreak`] = false;
-          updates[`rooms/${rid}/game/winner`] = "🛑 本次課程已結束（休眠省流量）";
-          updates[`rooms/${rid}/game/lastMsg`] = "🌙 老師已結束所有遊戲，進入休眠省流量模式。";
-          updates[`rooms/${rid}/game/sleepMode`] = true;
-          updates[`rooms/${rid}/game/turnDeadline`] = 0;
-        });
-        await updateRootResilient(updates, ["sleepMode", "turnDeadline"]);
-        showBanner("🌙 已通知 T1～T4 全場進入休眠省流量模式！2 秒後本控台也將自動離線省流量（您仍可直接匯出 CSV，或隨時點開始遊戲喚醒）。", "ok");
-        setTimeout(() => {
-          if (state.view === "teacher" && ROOM_IDS.every(r => isSleepGame(roomsData[r]?.game))) {
-            isOfflineSleep = true;
-            detachRoomListeners();
-            try { db && db.goOffline(); } catch {}
-          }
-        }, 2000);
-      } catch (e) {
-        showBanner("執行休眠指令失敗：" + e.message, "err");
-      }
-    });
-
-    function renderTeacherScores() {
-      const soloAll = [], teamAll = [], combined = [];
-      ROOM_IDS.forEach(rid => {
-        const cfg = getRoomConfig(rid);
-        Object.values(roomsData[rid]?.players || {}).forEach(p => {
-          const item = { ...p, roomId: rid, mode: cfg.mode };
-          combined.push(item);
-          if (cfg.mode === "solo") soloAll.push(item);
-          else teamAll.push(item);
-        });
-      });
-
-      let secHtml = "";
-      if (soloAll.length || !teamAll.length) {
-        secHtml += `<div class="card">
-          <div class="sort-bar-head">
-            <h3 style="margin:0">🏅 跨桌小隊總排行（個人賽桌）</h3>
-            ${renderSquadSortToggleHtml()}
-          </div>
-          ${renderSquadBarsHtml(buildSquadStats(soloAll, state.squadSortBy), "人")}
-        </div>`;
-      }
-      if (teamAll.length) {
-        secHtml += `<div class="card">
-          <div class="sort-bar-head">
-            <h3 style="margin:0">🤝 跨桌小隊總排行（小隊賽桌）</h3>
-            ${renderSquadSortToggleHtml()}
-          </div>
-          ${renderSquadBarsHtml(buildSquadStats(teamAll, state.squadSortBy), "隊")}
-        </div>`;
-      }
-      $("t-squad-sections").innerHTML = secHtml;
-
-      const ranked = combined.slice().sort(compareByRanking);
-      $("t-all-players").innerHTML = `<table>
-        <thead><tr><th>名次</th><th>桌號</th><th>賽制</th><th>小隊</th><th>座號</th><th>姓名／隊名</th><th>分數</th><th>剩餘</th><th>對/錯（率）</th><th>狀態</th></tr></thead>
-        <tbody>${ranked.map((p, i) => `
-          <tr>
-            <td>${i + 1}</td>
-            <td><strong>${p.roomId}</strong></td>
-            <td>${p.mode === "solo" ? "個人" : "小隊"}</td>
-            <td><span class="pill squad-tag-${p.squad}">${SQUAD_NAMES[p.squad]}</span></td>
-            <td>${p.seatNo || "—"}</td>
-            <td>${esc(p.name)}</td>
-            <td><strong>${p.score || 0}</strong></td>
-            <td>${toArr(p.hand).length} 張</td>
-            <td>${p.correct || 0}/${p.wrong || 0}（${accuracyText(p)}）</td>
-            <td>${p.finished ? "✅ " + fmtSec(p.finishMs) : "進行中"}</td>
-          </tr>`).join("") || '<tr><td colspan="10" class="muted">尚無參賽紀錄</td></tr>'}
-        </tbody>
-      </table>`;
-    }
-
-    // 牌庫預覽＋YEAR_SPOILER_RE 即時掃描稽核
-    window.toggleCardPreviewTheme = function (k) {
-      const has = state.cardPreviewThemes.includes(k);
-      if (has && state.cardPreviewThemes.length === 1) return;
-      state.cardPreviewThemes = has ? state.cardPreviewThemes.filter(x => x !== k) : normalizeThemeKeys([...state.cardPreviewThemes, k]);
-      renderTeacherCardPreview();
-    };
-    window.applyCardPreviewPreset = function (presetKey) {
-      const p = THEME_PRESETS.find(x => x.key === presetKey);
-      if (!p) return;
-      state.cardPreviewThemes = p.keys.slice();
-      renderTeacherCardPreview();
-    };
-
-    function renderTeacherCardPreview() {
-      const list = CARDS.filter(c => state.cardPreviewThemes.includes(c.theme)).sort((a, b) => a.sort - b.sort);
-      $("t-card-count-pill").textContent = `顯示 ${list.length} / ${CARDS.length} 張`;
-      $("t-card-presets").innerHTML = THEME_PRESETS.map(p =>
-        `<button type="button" class="preset-chip${sameKeySet(state.cardPreviewThemes, p.keys) ? " active" : ""}" onclick="applyCardPreviewPreset('${p.key}')">${p.label}</button>`
-      ).join("");
-      $("t-card-toggles").innerHTML = THEME_KEYS.map(k =>
-        `<button type="button" class="theme-toggle${state.cardPreviewThemes.includes(k) ? " on" : ""}" onclick="toggleCardPreviewTheme('${k}')">${THEMES[k].short}<span class="cnt">${countByTheme(k)}</span></button>`
-      ).join("");
-
-      const allSpoilers = CARDS.map(c => ({ id: c.id, hits: detectYearSpoilers(c) })).filter(x => x.hits.length > 0);
-      const auditEl = $("t-spoiler-audit-banner");
-      auditEl.classList.remove("hidden");
-      if (allSpoilers.length === 0) {
-        auditEl.className = "banner ok";
-        auditEl.textContent = `✅ 防爆雷稽核通過：全庫 ${CARDS.length} 張手牌標題與線索（handTitle / handHint）皆無西元年或民國年爆雷字眼！`;
-      } else {
-        auditEl.className = "banner err";
-        auditEl.textContent = `⚠️ 偵測到 ${allSpoilers.length} 張手牌含年份字眼：${allSpoilers.map(x => `${x.id}(${x.hits.join(",")})`).join("、")}`;
-      }
-
-      const precLabel = { exact: "精確日", month: "年月", year: "僅年份", disputed: "爭議年" };
-      $("t-card-list").innerHTML = `<table>
-        <thead><tr><th>編號</th><th>分類</th><th>日期／精度</th><th>手牌標題與線索（學生所見）</th><th>備註</th></tr></thead>
-        <tbody>${list.map(c => {
-          const hits = detectYearSpoilers(c);
-          const spoilerTag = hits.length ? `<span class="spoiler-pill">⚠️ 含年份：${esc(hits.join(","))}</span>` : "";
-          return `<tr>
-            <td><strong>${c.id}</strong></td>
-            <td><span class="pill">${esc(THEMES[c.theme].short)}</span></td>
-            <td><strong>${esc(c.dateLabel)}</strong> <span class="precision-pill ${c.datePrecision}">${precLabel[c.datePrecision] || c.datePrecision}</span></td>
-            <td style="white-space:normal;min-width:260px"><strong>${esc(getHandTitle(c))}</strong>${spoilerTag}<div class="tiny">${esc(getHandHint(c))}</div></td>
-            <td style="white-space:normal;min-width:160px" class="tiny">${esc(c.dateNote || "—")}</td>
-          </tr>`;
-        }).join("")}</tbody>
-      </table>`;
-    }
-
-    // =========================================================================
-    // [8] 純本機自主練習覆蓋層（#practice-overlay，零 Firebase 寫入）
-    // =========================================================================
-    function openPractice() {
-      practice.open = true;
-      practice.phase = "setup";
-      $("practice-overlay").classList.remove("hidden");
-      renderPracticeOverlay();
-    }
-
-    function closePractice(autoByStart = false) {
-      if (!practice.open) return;
-      practice.open = false;
-      $("practice-overlay").classList.add("hidden");
-      if (autoByStart) {
-        showBanner("🚀 老師已啟動正式比賽！系統已自動關閉自主練習並帶你進入賽場。", "ok");
+        await db.ref().update(updates);
+      } catch (err) {
+        alert("移除失敗：" + err.message);
       }
     }
 
-    $("btn-practice-close").addEventListener("click", () => closePractice(false));
-    $("btn-practice-cancel").addEventListener("click", () => closePractice(false));
-    $("btn-practice-done-close").addEventListener("click", () => closePractice(false));
-    $("btn-practice-reconfig").addEventListener("click", () => { practice.phase = "setup"; renderPracticeOverlay(); });
-    $("btn-practice-adjust").addEventListener("click", () => { practice.phase = "setup"; renderPracticeOverlay(); });
-    $("btn-practice-again").addEventListener("click", startPracticeSession);
-    $("btn-practice-start").addEventListener("click", startPracticeSession);
-    $("btn-practice-next").addEventListener("click", advancePracticeCard);
-
-    document.querySelectorAll("#practice-count-chips .count-chip").forEach(btn => {
-      btn.addEventListener("click", () => {
-        practice.countOption = btn.dataset.cnt;
-        renderPracticeSetup();
-      });
-    });
-
-    window.togglePracticeTheme = function (k) {
-      const has = practice.themes.includes(k);
-      if (has && practice.themes.length === 1) return;
-      practice.themes = has ? practice.themes.filter(x => x !== k) : normalizeThemeKeys([...practice.themes, k]);
-      renderPracticeSetup();
-    };
-    window.applyPracticePreset = function (presetKey) {
-      const p = THEME_PRESETS.find(x => x.key === presetKey);
-      if (!p) return;
-      practice.themes = p.keys.slice();
-      renderPracticeSetup();
-    };
-
-    function renderPracticeSetup() {
-      const poolCnt = deckByThemes(practice.themes).length;
-      const maxQ = Math.max(0, poolCnt - 1);
-      $("practice-pool-pill").textContent = `目前題庫 ${poolCnt} 張`;
-      $("practice-presets").innerHTML = THEME_PRESETS.map(p =>
-        `<button type="button" class="preset-chip${sameKeySet(practice.themes, p.keys) ? " active" : ""}" onclick="applyPracticePreset('${p.key}')">${p.label}</button>`
-      ).join("");
-      $("practice-toggles").innerHTML = THEME_KEYS.map(k =>
-        `<button type="button" class="theme-toggle${practice.themes.includes(k) ? " on" : ""}" onclick="togglePracticeTheme('${k}')">${THEMES[k].short}<span class="cnt">${countByTheme(k)}</span></button>`
-      ).join("");
-      document.querySelectorAll("#practice-count-chips .count-chip").forEach(b => {
-        b.classList.toggle("active", b.dataset.cnt === practice.countOption);
-      });
-      const actualQ = practice.countOption === "all" ? maxQ : Math.min(maxQ, Number(practice.countOption) || 8);
-      $("practice-count-note").textContent = `扣除 1 張起始錨點卡後，本輪將練習 ${actualQ} 張事件卡。`;
-    }
-
-    function startPracticeSession() {
-      const pool = shuffle(deckByThemes(practice.themes));
-      if (pool.length < 2) return;
-      const anchor = pool.shift();
-      const target = practice.countOption === "all" ? pool.length : Math.min(pool.length, Number(practice.countOption) || 8);
-      practice.timeline = [anchor];
-      practice.queue = pool.slice(0, target);
-      practice.index = 0;
-      practice.score = 0;
-      practice.streak = 0;
-      practice.correct = 0;
-      practice.wrong = 0;
-      practice.lastInsertedId = null;
-      practice.pendingNext = false;
-      practice.lastResult = null;
-      practice.history = [];
-      practice.phase = "playing";
-      renderPracticeOverlay();
-    }
-
-    window.submitPracticeSlot = function (insertIdx) {
-      if (practice.pendingNext || practice.index >= practice.queue.length) return;
-      const cid = practice.queue[practice.index];
-      const card = CARD_MAP[cid];
-      const tl = sortByTimeline(practice.timeline);
-      const ok = judgePlacement(tl, cid, insertIdx, "year");
-      const gapHint = ok ? "" : correctGapHint(tl, cid, insertIdx, "year");
-      if (ok) {
-        practice.timeline = sortByTimeline([...tl, cid]);
-        practice.lastInsertedId = cid;
-        practice.score += 10;
-        practice.correct++;
-        practice.streak++;
-      } else {
-        practice.lastInsertedId = null;
-        practice.wrong++;
-        practice.streak = 0;
-      }
-      practice.lastResult = { ok, card, gapHint };
-      practice.history.push({ card, ok, gapHint });
-      practice.pendingNext = true;
-      renderPracticeOverlay();
-    };
-
-    function advancePracticeCard() {
-      if (!practice.pendingNext) return;
-      practice.pendingNext = false;
-      practice.lastResult = null;
-      practice.lastInsertedId = null;
-      practice.index++;
-      if (practice.index >= practice.queue.length) {
-        practice.phase = "done";
-      }
-      renderPracticeOverlay();
-    }
-
-    function renderPracticeOverlay() {
-      $("btn-practice-reconfig").classList.toggle("hidden", practice.phase === "setup");
-      $("practice-setup").classList.toggle("hidden", practice.phase !== "setup");
-      $("practice-playing").classList.toggle("hidden", practice.phase !== "playing");
-      $("practice-done").classList.toggle("hidden", practice.phase !== "done");
-
-      if (practice.phase === "setup") {
-        renderPracticeSetup();
+    async function startRoomGame(rid) {
+      if (!db) return;
+      const cfg = getRoomConfig(rid);
+      const players = getRoomPlayersList(rid);
+      if (players.length === 0) {
+        alert(`${rid} 目前還沒有玩家加入，請先掃碼入桌！`);
         return;
       }
 
-      if (practice.phase === "playing") {
-        $("practice-theme-summary").innerHTML = renderThemePillsHtml(practice.themes);
-        $("practice-progress").textContent = `進度 ${Math.min(practice.index + (practice.pendingNext ? 1 : 0), practice.queue.length)} / ${practice.queue.length}`;
-        $("practice-score").textContent = `練習分 ${practice.score}`;
-        $("practice-streak").textContent = `連擊 ${practice.streak}`;
+      const pool = shuffle(deckByThemes(cfg.themeKeys));
+      const est = computeHandEstimate(pool.length, players.length, cfg.handSize);
+      if (est.level === "err" || est.actual < 1) {
+        alert(`⛔ ${rid} 牌數不足（在場 ${players.length} 席、扣除起點僅 ${est.usable} 張），無法每人發 1 張，請加勾更多主題！`);
+        return;
+      }
+      if (est.level === "warn") {
+        const ok = confirm(`⚠️ ${rid} 牌庫剩餘 ${est.usable} 張不足每人 ${cfg.handSize} 張，本局將自動調降為每人發 ${est.actual} 張（不覆寫設定）。是否繼續開局？`);
+        if (!ok) return;
+      }
 
-        const tl = sortByTimeline(practice.timeline);
-        let tlHtml = "";
-        for (let i = 0; i <= tl.length; i++) {
-          if (!practice.pendingNext) {
-            const lbl = i === 0 ? "⬅️ 最早" : (i === tl.length ? "➡️ 最晚" : "➕ 放這");
-            tlHtml += `<button type="button" class="slot-btn" onclick="submitPracticeSlot(${i})">${lbl}</button>`;
-          }
-          if (i < tl.length) {
-            const c = CARD_MAP[tl[i]];
-            const justCls = practice.lastInsertedId === c.id ? " just-added" : "";
-            tlHtml += `<div class="tl-card clickable${justCls}" onclick="openCardDetailModal(${i}, 'practice')">
-              <div class="tl-year">${c.year}</div>
+      const startCard = pool.shift();
+      const order = shuffle(players.map(p => p.id));
+      const now = Date.now();
+      const updates = {};
+
+      // 「開始遊戲」保留累計總分，僅重發手牌並重設回合狀態
+      order.forEach(pid => {
+        const hand = [];
+        for (let i = 0; i < est.actual; i++) {
+          if (pool.length) hand.push(pool.shift());
+        }
+        updates[`rooms/${rid}/players/${pid}/hand`] = hand;
+        updates[`rooms/${rid}/players/${pid}/finishMs`] = 0;
+      });
+
+      updates[`rooms/${rid}/status`] = "playing";
+      updates[`rooms/${rid}/endedAt`] = null;
+      updates[`rooms/${rid}/game`] = {
+        timeline: [startCard],
+        deck: pool,
+        discard: [],
+        turnOrder: order,
+        turnIndex: 0,
+        roundNum: 1,
+        isTiebreak: false,
+        roundCleared: [],
+        startedAt: now,
+        turnStartedAt: now,
+        winner: "",
+        lastAction: { text: `🚀 比賽開始！起點牌：${CARD_MAP[startCard].title}（${CARD_MAP[startCard].dateLabel}）`, ok: true, cardId: startCard, at: now }
+      };
+
+      try {
+        await db.ref().update(updates);
+        showBanner(`✅ ${rid} 已開局（共 ${players.length} 席，每人發 ${est.actual} 張）。`, "ok");
+        setTimeout(() => showBanner(""), 3000);
+      } catch (err) {
+        alert("開局失敗：" + err.message);
+      }
+    }
+
+    async function endRoomGame(rid) {
+      if (!db) return;
+      const players = getRoomPlayersList(rid).sort(compareByRanking);
+      const winner = players[0]?.id || "";
+      try {
+        await db.ref().update({
+          [`rooms/${rid}/status`]: "finished",
+          [`rooms/${rid}/game/winner`]: winner
+        });
+      } catch (err) {
+        alert("結束本局失敗：" + err.message);
+      }
+    }
+
+    async function resetScoresOnly(rid) {
+      if (!db) return;
+      if (!confirm(`確定要將 ${rid}「🔄 歸零重比」嗎？（會保留目前名單，僅將所有分數／對錯歸零並回到等待狀態）`)) return;
+      const players = getRoomPlayersList(rid);
+      const updates = {
+        [`rooms/${rid}/status`]: "waiting",
+        [`rooms/${rid}/game`]: null,
+        [`rooms/${rid}/endedAt`]: null
+      };
+      players.forEach(p => {
+        updates[`rooms/${rid}/players/${p.id}/score`] = 0;
+        updates[`rooms/${rid}/players/${p.id}/correct`] = 0;
+        updates[`rooms/${rid}/players/${p.id}/wrong`] = 0;
+        updates[`rooms/${rid}/players/${p.id}/finishMs`] = 0;
+        updates[`rooms/${rid}/players/${p.id}/hand`] = [];
+      });
+      try {
+        await db.ref().update(updates);
+      } catch (err) {
+        alert("歸零失敗：" + err.message);
+      }
+    }
+
+    async function clearRoomAll(rid) {
+      if (!db) return;
+      if (!confirm(`⚠️ 確定要「🗑 清空重置」${rid} 嗎？這會清除本桌所有玩家名單與成績！`)) return;
+      if (!confirm(`再次確認：真的要徹底清空 ${rid} 的所有名單與分數嗎？`)) return;
+      try {
+        await db.ref().update({
+          [`rooms/${rid}/status`]: "waiting",
+          [`rooms/${rid}/players`]: null,
+          [`rooms/${rid}/game`]: null,
+          [`rooms/${rid}/endedAt`]: null
+        });
+      } catch (err) {
+        alert("清空失敗：" + err.message);
+      }
+    }
+
+    async function sleepAllRooms() {
+      if (!db) return;
+      if (!confirm("🛑 確定要「一鍵結束所有遊戲（休眠省流量）」嗎？\nT1～T4 將寫入 ended 狀態，學生端與投影端會自動中斷資料庫連線。")) return;
+      if (!confirm("再次確認：下課休眠後學生畫面將切換為「本次課程已結束」，是否執行？")) return;
+      const now = Date.now();
+      const updates = {};
+      ROOM_IDS.forEach(rid => {
+        updates[`rooms/${rid}/status`] = "ended";
+        updates[`rooms/${rid}/endedAt`] = now;
+      });
+      try {
+        await db.ref().update(updates);
+        showBanner("🌙 已啟動四桌休眠省流量模式（學生端與投影端已自動斷線）。", "ok");
+      } catch (err) {
+        alert("寫入休眠狀態失敗：" + err.message);
+      }
+    }
+
+    function renderTeacherScoresTab() {
+      const { solo, team, all } = getAllPlayersGrouped();
+      const sqBox = $("t-squad-sections");
+      if (sqBox) {
+        let html = "";
+        if (solo.length && team.length) {
+          html += buildSquadBarsHtml("🏃 個人賽桌小隊總榜", solo, state.teacherSquadSort, "teacher");
+          html += buildSquadBarsHtml("🤝 小隊賽桌小隊總榜", team, state.teacherSquadSort, "teacher");
+        } else {
+          html += buildSquadBarsHtml("🏆 跨桌小隊總排行", all, state.teacherSquadSort, "teacher");
+        }
+        sqBox.innerHTML = html || `<div class="card muted">目前尚無參賽成績。</div>`;
+        bindSquadSortButtons(sqBox, "teacher");
+      }
+
+      const tbl = $("t-all-players");
+      if (tbl) {
+        const ranked = all.slice().sort(compareByRanking);
+        tbl.innerHTML = `
+          <table>
+            <thead><tr><th>總名次</th><th>桌次</th><th>賽制</th><th>小隊／選手</th><th>座號</th><th>分數</th><th>答對</th><th>答錯</th><th>正確率</th><th>完賽耗時</th></tr></thead>
+            <tbody>
+              ${ranked.length ? ranked.map((p, i) => `
+                <tr>
+                  <td><strong>#${i + 1}</strong></td>
+                  <td>${p.roomId}</td>
+                  <td>${p.mode === "team" ? "小隊" : "個人"}</td>
+                  <td><span class="pill squad-tag-${p.squad}" style="margin-right:4px">隊${p.squad}</span>${esc(formatPlayerLabel(p))}</td>
+                  <td>${p.seatNo || "—"}</td>
+                  <td><strong>${Number(p.score) || 0}</strong></td>
+                  <td>${Number(p.correct) || 0}</td>
+                  <td>${Number(p.wrong) || 0}</td>
+                  <td>${accuracyText(p)}</td>
+                  <td>${fmtSec(p.finishMs)}</td>
+                </tr>`).join("") : `<tr><td colspan="10" class="muted">尚無資料</td></tr>`}
+            </tbody>
+          </table>`;
+      }
+    }
+
+    function renderTeacherCardsTab() {
+      const presetsEl = $("t-card-presets");
+      const togglesEl = $("t-card-toggles");
+      const listEl = $("t-card-list");
+      const pill = $("t-card-count-pill");
+      const auditEl = $("t-spoiler-audit-banner");
+
+      if (presetsEl) {
+        presetsEl.innerHTML = THEME_PRESETS.map(p =>
+          `<button type="button" class="preset-chip ${sameKeySet(state.cardPreviewThemes, p.keys) ? "active" : ""}" data-cp="${p.key}">${esc(p.label)}</button>`
+        ).join("");
+        presetsEl.querySelectorAll("[data-cp]").forEach(btn => {
+          btn.addEventListener("click", () => {
+            const found = THEME_PRESETS.find(x => x.key === btn.dataset.cp);
+            if (found) { state.cardPreviewThemes = found.keys.slice(); renderTeacherCardsTab(); }
+          });
+        });
+      }
+
+      if (togglesEl) {
+        togglesEl.innerHTML = THEME_KEYS.map(k => {
+          const on = state.cardPreviewThemes.includes(k);
+          return `<button type="button" class="theme-toggle ${on ? "on" : ""}" data-ct="${k}">${esc(THEMES[k].short)} <span class="cnt">${countByTheme(k)}</span></button>`;
+        }).join("");
+        togglesEl.querySelectorAll("[data-ct]").forEach(btn => {
+          btn.addEventListener("click", () => {
+            const k = btn.dataset.ct;
+            const idx = state.cardPreviewThemes.indexOf(k);
+            if (idx >= 0) {
+              if (state.cardPreviewThemes.length <= 1) return;
+              state.cardPreviewThemes.splice(idx, 1);
+            } else {
+              state.cardPreviewThemes.push(k);
+            }
+            renderTeacherCardsTab();
+          });
+        });
+      }
+
+      const filtered = CARDS.filter(c => state.cardPreviewThemes.includes(c.theme)).sort((a, b) => a.sort - b.sort);
+      if (pill) pill.textContent = `顯示 ${filtered.length} / ${CARDS.length} 張`;
+
+      const spoilerHits = filtered.filter(c => detectYearSpoilers(c).length > 0);
+      if (auditEl) {
+        auditEl.classList.remove("hidden");
+        if (spoilerHits.length === 0) {
+          auditEl.className = "banner ok";
+          auditEl.textContent = `✅ 手牌防爆雷掃描通過：目前顯示的 ${filtered.length} 張卡牌皆未露出西元年或民國年。`;
+        } else {
+          auditEl.className = "banner err";
+          auditEl.textContent = `⚠️ 偵測到 ${spoilerHits.length} 張手牌可能露出年份：${spoilerHits.map(c => c.id).join(", ")}`;
+        }
+      }
+
+      if (listEl) {
+        listEl.innerHTML = `
+          <table>
+            <thead><tr><th>ID</th><th>主題</th><th>年代／精度</th><th>手牌標題與提示（學生端）</th><th>完整史實解說</th></tr></thead>
+            <tbody>
+              ${filtered.map(c => {
+                const hits = detectYearSpoilers(c);
+                const prec = c.datePrecision || "year";
+                return `
+                  <tr>
+                    <td><code>${c.id}</code></td>
+                    <td><span class="pill">${esc(THEMES[c.theme].short)}</span></td>
+                    <td>
+                      <strong>${esc(c.dateLabel)}</strong>
+                      <div><span class="precision-pill ${prec}">${prec}</span></div>
+                    </td>
+                    <td>
+                      <strong>${esc(getHandTitle(c))}</strong>
+                      ${hits.length ? `<span class="spoiler-pill">⚠️ 含年份:${esc(hits.join(","))}</span>` : ""}
+                      <div class="tiny">${esc(getHandHint(c))}</div>
+                    </td>
+                    <td class="tiny">${esc(c.desc)}${c.dateNote ? `<div style="color:#8c5a12">註：${esc(c.dateNote)}</div>` : ""}</td>
+                  </tr>`;
+              }).join("")}
+            </tbody>
+          </table>`;
+      }
+    }
+
+    function exportAllScoresCsv() {
+      const { all } = getAllPlayersGrouped();
+      const ranked = all.slice().sort(compareByRanking);
+      const header = ["總名次", "桌次", "賽制", "小隊", "座號", "名稱", "分數", "答對", "答錯", "正確率", "完賽耗時(秒)"];
+      const csvCell = v => `"${String(v ?? "").replace(/"/g, '""')}"`;
+      const lines = [header.map(csvCell).join(",")];
+      ranked.forEach((p, idx) => {
+        lines.push([
+          idx + 1,
+          p.roomId,
+          p.mode === "team" ? "小隊賽" : "個人賽",
+          SQUAD_NAMES[p.squad] || `第 ${p.squad} 隊`,
+          p.seatNo || "",
+          formatPlayerLabel(p),
+          Number(p.score) || 0,
+          Number(p.correct) || 0,
+          Number(p.wrong) || 0,
+          accuracyText(p),
+          p.finishMs > 0 ? (p.finishMs / 1000).toFixed(1) : ""
+        ].map(csvCell).join(","));
+      });
+      const blob = new Blob(["\uFEFF" + lines.join("\r\n")], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      const stamp = new Date().toISOString().slice(0, 16).replace(/[-:T]/g, "");
+      a.href = url;
+      a.download = `童軍時間線成績_${stamp}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    }
+
+    // =========================================================================
+    // [V2 PART 2] 學生端「📚 自主練習」純本機 Overlay（零 Firebase 寫入）
+    // =========================================================================
+    const practiceState = {
+      open: false,
+      phase: "setup", // 'setup' | 'playing' | 'done'
+      themes: THEME_KEYS.slice(),
+      countChoice: "8",
+      timeline: [],
+      queue: [],
+      index: 0,
+      awaitingNext: false,
+      lastAddedId: null,
+      score: 0,
+      streak: 0,
+      maxStreak: 0,
+      history: []
+    };
+
+    function openPractice() {
+      practiceState.open = true;
+      practiceState.phase = "setup";
+      if (state.myRoomId) {
+        practiceState.themes = getRoomConfig(state.myRoomId).themeKeys.slice();
+      }
+      $("practice-overlay")?.classList.remove("hidden");
+      renderPracticeView();
+    }
+
+    function closePractice(showToast = false) {
+      practiceState.open = false;
+      $("practice-overlay")?.classList.add("hidden");
+      if (showToast) {
+        showBanner("已返回桌次畫面。", "");
+        setTimeout(() => showBanner(""), 2000);
+      }
+    }
+
+    function startPracticeRun() {
+      const pool = shuffle(deckByThemes(practiceState.themes));
+      if (pool.length < 2) {
+        alert("所選主題至少需有 2 張卡牌才能練習。");
+        return;
+      }
+      const anchor = pool.shift();
+      const targetCount = practiceState.countChoice === "all"
+        ? pool.length
+        : Math.min(pool.length, Number(practiceState.countChoice) || 8);
+
+      practiceState.phase = "playing";
+      practiceState.timeline = [anchor];
+      practiceState.queue = pool.slice(0, targetCount);
+      practiceState.index = 0;
+      practiceState.awaitingNext = false;
+      practiceState.lastAddedId = anchor;
+      practiceState.score = 0;
+      practiceState.streak = 0;
+      practiceState.maxStreak = 0;
+      practiceState.history = [];
+      $("practice-feedback")?.classList.add("hidden");
+      renderPracticeView();
+    }
+
+    function submitPracticeSlot(slotIdx) {
+      if (practiceState.awaitingNext) return;
+      const cid = practiceState.queue[practiceState.index];
+      if (!cid) return;
+      const card = CARD_MAP[cid];
+      const ok = judgePlacement(practiceState.timeline, cid, slotIdx, "year");
+      const gap = ok ? "" : correctGapHint(practiceState.timeline, cid, slotIdx, "year");
+
+      if (ok) {
+        practiceState.timeline = sortByTimeline([...practiceState.timeline, cid]);
+        practiceState.lastAddedId = cid;
+        practiceState.score += 10;
+        practiceState.streak += 1;
+        practiceState.maxStreak = Math.max(practiceState.maxStreak, practiceState.streak);
+      } else {
+        practiceState.lastAddedId = null;
+        practiceState.streak = 0;
+      }
+
+      practiceState.history.push({ cardId: cid, ok, gap });
+      practiceState.awaitingNext = true;
+
+      const fb = $("practice-feedback");
+      if (fb) {
+        fb.className = "feedback-box " + (ok ? "ok" : "err");
+        fb.innerHTML = ok
+          ? `<strong>✅ 答對 +10 分！</strong>「${esc(card.title)}」為 <strong>${esc(card.dateLabel)}</strong>。${esc(card.desc)}`
+          : `<strong>❌ 答錯了！</strong>「${esc(card.title)}」正確年代為 <strong>${esc(card.dateLabel)}</strong>（${esc(gap)}）。${esc(card.desc)}`;
+      }
+      renderPracticeView();
+    }
+
+    function nextPracticeCard() {
+      practiceState.awaitingNext = false;
+      practiceState.index += 1;
+      $("practice-feedback")?.classList.add("hidden");
+      if (practiceState.index >= practiceState.queue.length) {
+        practiceState.phase = "done";
+      }
+      renderPracticeView();
+    }
+
+    function renderPracticeView() {
+      $("practice-setup").classList.toggle("hidden", practiceState.phase !== "setup");
+      $("practice-playing").classList.toggle("hidden", practiceState.phase !== "playing");
+      $("practice-done").classList.toggle("hidden", practiceState.phase !== "done");
+      $("btn-practice-reconfig").classList.toggle("hidden", practiceState.phase === "setup");
+
+      if (practiceState.phase === "setup") {
+        const poolCount = deckByThemes(practiceState.themes).length;
+        $("practice-pool-pill").textContent = `目前 ${poolCount} 張`;
+
+        const preEl = $("practice-presets");
+        preEl.innerHTML = THEME_PRESETS.map(p =>
+          `<button type="button" class="preset-chip ${sameKeySet(practiceState.themes, p.keys) ? "active" : ""}" data-pp="${p.key}">${esc(p.label)}</button>`
+        ).join("");
+        preEl.querySelectorAll("[data-pp]").forEach(btn => {
+          btn.addEventListener("click", () => {
+            const f = THEME_PRESETS.find(x => x.key === btn.dataset.pp);
+            if (f) { practiceState.themes = f.keys.slice(); renderPracticeView(); }
+          });
+        });
+
+        const togEl = $("practice-toggles");
+        togEl.innerHTML = THEME_KEYS.map(k => {
+          const on = practiceState.themes.includes(k);
+          return `<button type="button" class="theme-toggle ${on ? "on" : ""}" data-pt="${k}">${esc(THEMES[k].short)} <span class="cnt">${countByTheme(k)}</span></button>`;
+        }).join("");
+        togEl.querySelectorAll("[data-pt]").forEach(btn => {
+          btn.addEventListener("click", () => {
+            const k = btn.dataset.pt;
+            const idx = practiceState.themes.indexOf(k);
+            if (idx >= 0) {
+              if (practiceState.themes.length <= 1) return;
+              practiceState.themes.splice(idx, 1);
+            } else {
+              practiceState.themes.push(k);
+            }
+            renderPracticeView();
+          });
+        });
+
+        $("practice-count-chips").querySelectorAll(".count-chip").forEach(ch => {
+          ch.classList.toggle("active", ch.dataset.cnt === String(practiceState.countChoice));
+        });
+        const maxQ = Math.max(0, poolCount - 1);
+        const effQ = practiceState.countChoice === "all" ? maxQ : Math.min(maxQ, Number(practiceState.countChoice) || 8);
+        $("practice-count-note").textContent = `將抽出 1 張起點牌＋ ${effQ} 張練習題。`;
+        return;
+      }
+
+      if (practiceState.phase === "playing") {
+        $("practice-theme-summary").innerHTML = renderThemePillsHtml(practiceState.themes);
+        $("practice-progress").textContent = `進度 ${Math.min(practiceState.index + (practiceState.awaitingNext ? 1 : 0), practiceState.queue.length)} / ${practiceState.queue.length}`;
+        $("practice-score").textContent = `練習分 ${practiceState.score}`;
+        $("practice-streak").textContent = `連擊 ${practiceState.streak}`;
+
+        const tlEl = $("practice-timeline");
+        const canPlace = !practiceState.awaitingNext;
+        let html = canPlace ? `<button type="button" class="slot-btn" data-pslot="0">＋ 放最左<br>(較早)</button>` : "";
+        practiceState.timeline.forEach((cid, i) => {
+          const c = CARD_MAP[cid];
+          html += `
+            <div class="tl-card ${cid === practiceState.lastAddedId ? "just-added" : ""}">
+              <div class="tl-year">${esc(c.dateLabel)}</div>
               <div class="tl-body">
                 <div class="t-title">${esc(c.title)}</div>
-                <div class="t-desc">${esc(c.dateLabel)}｜${esc(c.desc)}</div>
+                <div class="t-desc">${esc(c.desc)}</div>
               </div>
             </div>`;
-          }
-        }
-        $("practice-timeline").innerHTML = tlHtml;
+          if (canPlace) html += `<button type="button" class="slot-btn" data-pslot="${i + 1}">＋ 放這裡</button>`;
+        });
+        tlEl.innerHTML = html;
+        tlEl.querySelectorAll("[data-pslot]").forEach(btn => {
+          btn.addEventListener("click", () => submitPracticeSlot(Number(btn.dataset.pslot)));
+        });
 
-        const fbEl = $("practice-feedback");
-        if (practice.lastResult) {
-          const r = practice.lastResult;
-          fbEl.className = "feedback-box " + (r.ok ? "ok" : "err");
-          fbEl.innerHTML = `<strong>${r.ok ? "✅ 答對了！＋10 分" : "❌ 放錯囉！"}</strong>
-            <div><strong>${esc(r.card.title)}</strong>｜${esc(r.card.dateLabel)}</div>
-            ${r.ok ? "" : `<div style="font-weight:800;margin-top:2px">📌 ${esc(r.gapHint)}</div>`}
-            <div class="tiny" style="color:inherit;margin-top:2px">${esc(r.card.desc)}</div>`;
-        } else {
-          fbEl.classList.add("hidden");
-        }
-
-        const curId = practice.queue[practice.index];
-        const curCard = CARD_MAP[curId];
-        $("practice-current-box").classList.toggle("hidden", practice.pendingNext || !curCard);
-        if (curCard) {
+        const curCard = CARD_MAP[practiceState.queue[practiceState.index]];
+        $("practice-current-box").classList.toggle("hidden", practiceState.awaitingNext || !curCard);
+        $("practice-next-wrap").classList.toggle("hidden", !practiceState.awaitingNext);
+        if (curCard && !practiceState.awaitingNext) {
           $("practice-card-tag").textContent = curCard.tag;
           $("practice-card-title").textContent = getHandTitle(curCard);
           $("practice-card-hint").textContent = getHandHint(curCard);
         }
-        $("practice-next-wrap").classList.toggle("hidden", !practice.pendingNext);
         return;
       }
 
-      // Done phase
-      const tot = practice.correct + practice.wrong;
-      const pct = tot > 0 ? Math.round((practice.correct / tot) * 100) : 0;
-      $("practice-done-summary").textContent = `練習得分 ${practice.score} 分｜答對 ${practice.correct} 題、答錯 ${practice.wrong} 題（正確率 ${pct}%）`;
-      $("practice-review-table").innerHTML = `<table>
-        <thead><tr><th>#</th><th>結果</th><th>年代</th><th>事件與史實</th></tr></thead>
-        <tbody>${practice.history.map((h, i) => `
-          <tr>
-            <td>${i + 1}</td>
-            <td><span class="pill ${h.ok ? "ok" : "err"}">${h.ok ? "✅ 正確" : "❌ 答錯"}</span></td>
-            <td><strong>${esc(h.card.dateLabel)}</strong></td>
-            <td style="white-space:normal"><strong>${esc(h.card.title)}</strong><div class="tiny">${esc(h.card.desc)}</div></td>
-          </tr>`).join("")}
-        </tbody>
-      </table>`;
+      // DONE
+      const total = practiceState.history.length;
+      const okCnt = practiceState.history.filter(x => x.ok).length;
+      const acc = total > 0 ? Math.round((okCnt / total) * 100) : 0;
+      $("practice-done-summary").textContent = `共練 ${total} 題｜答對 ${okCnt} 題（正確率 ${acc}%）｜練習分 ${practiceState.score}｜最高連擊 ${practiceState.maxStreak}`;
+      $("practice-review-table").innerHTML = `
+        <table>
+          <thead><tr><th>#</th><th>結果</th><th>年代</th><th>事件與提示</th></tr></thead>
+          <tbody>
+            ${practiceState.history.map((h, i) => {
+              const c = CARD_MAP[h.cardId];
+              return `
+                <tr>
+                  <td>${i + 1}</td>
+                  <td><span class="pill ${h.ok ? "ok" : "err"}">${h.ok ? "答對" : "答錯"}</span></td>
+                  <td><strong>${esc(c.dateLabel)}</strong></td>
+                  <td><strong>${esc(c.title)}</strong><div class="tiny">${esc(h.ok ? c.desc : h.gap)}</div></td>
+                </tr>`;
+            }).join("")}
+          </tbody>
+        </table>`;
     }
 
     // =========================================================================
-    // [9] QR Modal 雙模式（桌次掃碼 / 教師手機控台 QR）與啟動入口
+    // [V2 PART 2] 雙模式 QR Modal（桌次 QR / 教師手機控台 QR）
     // =========================================================================
     function renderQrCanvas(url) {
       const box = $("qr-canvas");
+      if (!box) return;
       box.innerHTML = "";
-      if (typeof QRCode === "function") {
-        new QRCode(box, { text: url, width: 224, height: 224, correctLevel: QRCode.CorrectLevel.M });
+      if (window.QRCode) {
+        new QRCode(box, { text: url, width: 230, height: 230, correctLevel: QRCode.CorrectLevel.M });
       } else {
-        box.innerHTML = `<div class="banner" style="margin:0">QR 函式庫載入中，請直接複製下方連結。</div>`;
+        box.innerHTML = `<div class="tiny">QR 元件載入中，請直接複製下方連結。</div>`;
       }
       $("qr-url").textContent = url;
     }
 
-    function refreshRoomQrMeta(rid) {
+    function updateRoomQrModalMeta(rid) {
       const cfg = getRoomConfig(rid);
-      const game = roomsData[rid]?.game || {};
-      const pCount = Object.keys(roomsData[rid]?.players || {}).length;
-      const st = game.status || "lobby";
-      $("qr-status-pill").textContent = st === "playing" ? "🟢 比賽進行中" : (st === "ended" ? "🏁 本局已結束" : "⏳ 等待加入");
-      $("qr-status-pill").className = "pill " + (st === "playing" ? "ok" : (st === "ended" ? "amber" : ""));
-      $("qr-count-pill").textContent = `已加入 ${pCount} ${cfg.mode === "solo" ? "人" : "隊"}`;
-      $("qr-title").textContent = `${rid}｜${cfg.title}`;
+      const room = getRoomData(rid);
+      const count = getRoomPlayersList(rid).length;
+      $("qr-status-pill").textContent = { waiting: "等待加入", playing: "進行中", finished: "已結算", ended: "已休眠" }[room.status || "waiting"] || "等待加入";
+      $("qr-count-pill").textContent = `已加入 ${count} ${cfg.mode === "team" ? "隊" : "人"}`;
+      $("qr-title").textContent = `${cfg.title}｜掃碼加入`;
       $("qr-theme-pills").innerHTML = renderThemePillsHtml(cfg.themeKeys);
-      $("qr-theme-pills").classList.remove("hidden");
     }
 
-    window.openRoomQrModal = function (rid) {
-      if (!ROOM_IDS.includes(rid)) return;
-      state.activeQrMode = "room";
-      state.activeQrRoomId = rid;
-      refreshRoomQrMeta(rid);
-      const noteEl = $("qr-note");
-      noteEl.classList.add("hidden");
-      renderQrCanvas(buildRoomQrUrl(rid));
-      $("qr-open-direct").textContent = "👆 直接進入此桌";
-      $("qr-modal").classList.remove("hidden");
-    };
+    function openRoomQrModal(rid) {
+      qrModalContext = { type: "room", rid };
+      const url = buildRoomQrUrl(rid);
+      updateRoomQrModalMeta(rid);
+      renderQrCanvas(url);
+      const note = $("qr-note");
+      note.textContent = "📱 學生用平板／手機掃碼即可直接入桌，無須輸入密碼。";
+      note.classList.remove("hidden");
+      $("qr-modal")?.classList.remove("hidden");
+    }
 
     function openTeacherQrModal() {
-      state.activeQrMode = "teacher";
-      state.activeQrRoomId = null;
-      $("qr-status-pill").textContent = "🔐 教師手機控台";
-      $("qr-status-pill").className = "pill indigo";
-      $("qr-count-pill").textContent = "需密碼登入";
-      $("qr-title").textContent = "掃碼開啟手機教師控台";
-      $("qr-theme-pills").classList.add("hidden");
-      const noteEl = $("qr-note");
-      noteEl.textContent = "📱 老師請用手機掃描此 QR 碼並輸入控台密碼，即可走動控場開賽、踢除幽靈玩家與一鍵休眠！";
-      noteEl.classList.remove("hidden");
-      renderQrCanvas(buildTeacherQrUrl());
-      $("qr-open-direct").textContent = "🧑‍🏫 直接開啟控台";
-      $("qr-modal").classList.remove("hidden");
+      qrModalContext = { type: "teacher" };
+      const url = buildTeacherQrUrl();
+      $("qr-status-pill").textContent = "教師專屬";
+      $("qr-count-pill").textContent = "手機友善控台";
+      $("qr-title").textContent = "📱 教師開局／手機控台 QR 碼";
+      $("qr-theme-pills").innerHTML = `<span class="pill indigo">需輸入教師密碼</span><span class="pill amber">不影響教室投影</span>`;
+      renderQrCanvas(url);
+      const note = $("qr-note");
+      note.textContent = "🔐 請老師用手機掃碼並輸入教師密碼，即可遠端控制四桌開局、倒數計時與下課休眠。";
+      note.classList.remove("hidden");
+      $("qr-modal")?.classList.remove("hidden");
     }
 
     function closeQrModal() {
-      state.activeQrMode = null;
-      state.activeQrRoomId = null;
-      const modal = $("qr-modal");
-      if (modal) modal.classList.add("hidden");
+      qrModalContext = null;
+      $("qr-modal")?.classList.add("hidden");
     }
 
-    $("qr-close").addEventListener("click", closeQrModal);
-    $("qr-modal").addEventListener("click", e => {
-      if (e.target === $("qr-modal")) closeQrModal();
+    // =========================================================================
+    // [V2 PART 2] 全域事件綁定與啟動路由
+    // =========================================================================
+    $("lock-pwd-toggle")?.addEventListener("click", () => {
+      const inp = $("lock-pwd-input");
+      if (!inp) return;
+      inp.type = inp.type === "password" ? "text" : "password";
     });
-    $("qr-copy").addEventListener("click", async () => {
-      const url = $("qr-url").textContent;
+    $("lock-submit")?.addEventListener("click", unlockTeacher);
+    $("lock-pwd-input")?.addEventListener("keydown", e => { if (e.key === "Enter") unlockTeacher(); });
+    $("btn-lock-teacher-qr")?.addEventListener("click", openTeacherQrModal);
+
+    $("btn-home")?.addEventListener("click", () => { setActiveView("home"); renderHomeView(); });
+    $("btn-scores-shortcut")?.addEventListener("click", () => openTeacherView("scores"));
+    $("btn-teacher")?.addEventListener("click", () => openTeacherView("rooms"));
+    $("btn-lock")?.addEventListener("click", lockTeacher);
+
+    $("btn-home-export-csv")?.addEventListener("click", exportAllScoresCsv);
+    $("btn-home-toggle-qr")?.addEventListener("click", () => {
+      state.homeForceShowQr = !state.homeForceShowQr;
+      renderHomeView();
+    });
+    $("btn-home-open-console")?.addEventListener("click", () => openTeacherView("rooms"));
+
+    $("join-squad-picker")?.querySelectorAll(".squad-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        state.myJoinSquad = Number(btn.dataset.sq);
+        renderJoinView(state.myRoomId);
+      });
+    });
+    ["join-seat", "join-name", "join-team-seat", "join-team-name"].forEach(id => {
+      $(id)?.addEventListener("keydown", e => { if (e.key === "Enter") doJoinRoom(); });
+    });
+    $("btn-do-join")?.addEventListener("click", doJoinRoom);
+    $("btn-cancel-join")?.addEventListener("click", () => {
+      state.myRoomId = null;
+      setActiveView("home");
+      renderHomeView();
+    });
+
+    $("btn-play-sound-toggle")?.addEventListener("click", () => {
+      state.soundEnabled = !state.soundEnabled;
+      try { localStorage.setItem(SOUND_KEY, state.soundEnabled ? "1" : "0"); } catch {}
+      updateSoundToggleUi();
+      if (state.soundEnabled) playTurnAlertSound(true);
+    });
+    $("btn-play-board")?.addEventListener("click", () => {
+      state.showInlineBoard = !state.showInlineBoard;
+      renderPlayView();
+    });
+    $("btn-play-practice-hud")?.addEventListener("click", openPractice);
+    $("btn-play-practice-lobby")?.addEventListener("click", openPractice);
+    $("btn-play-practice-done")?.addEventListener("click", openPractice);
+    $("btn-play-open-review")?.addEventListener("click", openReviewModal);
+
+    $("btn-ended-practice")?.addEventListener("click", openPractice);
+    $("btn-ended-reopen")?.addEventListener("click", () => location.reload());
+
+    $("btn-teacher-qr-share")?.addEventListener("click", openTeacherQrModal);
+    $("btn-export-csv")?.addEventListener("click", exportAllScoresCsv);
+    $("btn-teacher-logout")?.addEventListener("click", lockTeacher);
+    $("btn-sleep-all-rooms")?.addEventListener("click", sleepAllRooms);
+    document.querySelectorAll("#view-teacher .tab-btn").forEach(btn => {
+      btn.addEventListener("click", () => switchTeacherTab(btn.dataset.tab));
+    });
+
+    // Practice overlay bindings
+    $("btn-practice-close")?.addEventListener("click", () => closePractice(false));
+    $("btn-practice-cancel")?.addEventListener("click", () => closePractice(false));
+    $("btn-practice-done-close")?.addEventListener("click", () => closePractice(false));
+    $("btn-practice-reconfig")?.addEventListener("click", () => { practiceState.phase = "setup"; renderPracticeView(); });
+    $("btn-practice-adjust")?.addEventListener("click", () => { practiceState.phase = "setup"; renderPracticeView(); });
+    $("btn-practice-start")?.addEventListener("click", startPracticeRun);
+    $("btn-practice-again")?.addEventListener("click", startPracticeRun);
+    $("btn-practice-next")?.addEventListener("click", nextPracticeCard);
+    $("practice-count-chips")?.querySelectorAll(".count-chip").forEach(ch => {
+      ch.addEventListener("click", () => {
+        practiceState.countChoice = ch.dataset.cnt;
+        renderPracticeView();
+      });
+    });
+
+    // Detail & Review modals
+    $("btn-detail-prev")?.addEventListener("click", () => { if (detailModalIndex > 0) { detailModalIndex--; renderCardDetailModal(); } });
+    $("btn-detail-next")?.addEventListener("click", () => { if (detailModalIndex < detailModalCards.length - 1) { detailModalIndex++; renderCardDetailModal(); } });
+    $("btn-detail-close")?.addEventListener("click", closeCardDetailModal);
+    $("card-detail-modal")?.addEventListener("click", e => { if (e.target.id === "card-detail-modal") closeCardDetailModal(); });
+    $("btn-review-close")?.addEventListener("click", closeReviewModal);
+    $("review-modal")?.addEventListener("click", e => { if (e.target.id === "review-modal") closeReviewModal(); });
+
+    // QR modal bindings
+    $("qr-close")?.addEventListener("click", closeQrModal);
+    $("qr-modal")?.addEventListener("click", e => { if (e.target.id === "qr-modal") closeQrModal(); });
+    $("qr-copy")?.addEventListener("click", async () => {
+      const text = $("qr-url").textContent;
       try {
-        await navigator.clipboard.writeText(url);
-        showBanner("✅ 已複製連結：" + url, "ok");
+        await navigator.clipboard.writeText(text);
+        $("qr-copy").textContent = "✅ 已複製！";
+        setTimeout(() => { $("qr-copy").textContent = "📋 複製連結"; }, 1400);
       } catch {
-        prompt("請手動複製此連結：", url);
+        alert("請手動複製網址：" + text);
       }
     });
-    $("qr-open-direct").addEventListener("click", () => {
-      if (state.activeQrMode === "room" && state.activeQrRoomId) {
-        const rid = state.activeQrRoomId;
-        closeQrModal();
-        openJoin(rid);
-      } else if (state.activeQrMode === "teacher") {
-        closeQrModal();
-        if (state.teacherUnlocked) openTeacherView("rooms");
-        else {
-          state.pendingTeacherEntry = true;
-          navigateTo("lock");
-          $("lock-pwd-input").focus();
-        }
-      }
+    $("qr-open-direct")?.addEventListener("click", () => {
+      if (!qrModalContext) return;
+      const ctx = qrModalContext;
+      closeQrModal();
+      if (ctx.type === "room") openJoin(ctx.rid);
+      else if (ctx.type === "teacher") openTeacherView("rooms");
     });
 
-    // 全域鍵盤捷徑（Escape 關閉彈窗）
-    document.addEventListener("keydown", e => {
-      if (e.key === "Escape") {
-        closeCardDetailModal();
-        closeReviewModal();
-        closeQrModal();
-      }
-    });
+    // 啟動初始化 & URL 路由解析（支援 ?room=T1~T4 與 ?view=teacher）
+    initFirebase();
+    const params = new URLSearchParams(location.search);
+    const qRoom = (params.get("room") || "").toUpperCase();
+    const qView = (params.get("view") || "").toLowerCase();
 
-    // =========================================================================
-    // 應用程式啟動入口（URL 參數分流 + Firebase 監聽 + 計時迴圈）
-    // =========================================================================
-    (function bootApp() {
-      initFirebase();
-      startTurnTimerLoop();
-
-      const params = new URLSearchParams(location.search);
-      const roomParam = (params.get("room") || "").toUpperCase();
-      const viewParam = (params.get("view") || "").toLowerCase();
-
-      if (ROOM_IDS.includes(roomParam)) {
-        openJoin(roomParam);
-      } else if (viewParam === "teacher") {
-        if (state.teacherUnlocked) {
-          openTeacherView("rooms");
-        } else {
-          state.pendingTeacherEntry = true;
-          navigateTo("lock");
-          showBanner("📱 已透過教師手機控台連結開啟，請輸入教師密碼進入控台。", "");
-          setTimeout(() => $("lock-pwd-input")?.focus(), 100);
-        }
-      } else if (state.teacherUnlocked) {
-        openHomeView();
+    if (qRoom && ROOM_IDS.includes(qRoom)) {
+      openJoin(qRoom);
+    } else if (qView === "teacher") {
+      state.postUnlockView = "teacher";
+      if (state.teacherUnlocked) {
+        openTeacherView("rooms");
       } else {
-        navigateTo("lock");
+        setActiveView("lock");
+        setTimeout(() => $("lock-pwd-input")?.focus(), 50);
       }
-    })();
+    } else if (state.teacherUnlocked) {
+      setActiveView("home");
+      renderHomeView();
+    } else {
+      setActiveView("lock");
+      setTimeout(() => $("lock-pwd-input")?.focus(), 50);
+    }
   </script>
 </body>
 </html>
