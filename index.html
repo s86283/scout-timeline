@@ -805,6 +805,34 @@
     }
     .sound-toggle-chip.active { background: var(--ok-bg); border-color: var(--ok); color: var(--ok); }
 
+    .console-wake-bar {
+      background: #ecfdf5;
+      border: 2px solid #6ee7b7;
+      border-radius: 12px;
+      padding: 12px 14px;
+      margin-top: 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+    .batch-cfg-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      padding: 5px 0;
+      border-top: 1px dashed #e2dcc9;
+    }
+    .batch-cfg-row:first-child { border-top: none; padding-top: 0; }
+    .batch-cfg-label {
+      font-size: 0.84rem;
+      font-weight: 800;
+      color: var(--pine-dark);
+      min-width: 108px;
+    }
+
     @media (max-width: 640px) {
       #view-teacher .btn { min-height: 44px; }
       #view-teacher select, #view-teacher input { min-height: 42px; font-size: 16px; }
@@ -820,16 +848,11 @@
     <div class="brand">
       <div style="font-size:1.5rem">⚜️</div>
       <div>
-        童軍時間線 Scout-TimeLine V2
-        <span class="sub">四桌連線版｜87 張正式牌庫＋紅藍黃綠隊色＋F1 排行＋休眠省流量</span>
+        童軍時間線 Scout-TimeLine
+        <span class="sub">V2</span>
       </div>
     </div>
-    <div class="hdr-actions" id="hdr-teacher-actions">
-      <button class="btn btn-ghost btn-sm hidden" id="btn-home">📺 投影首頁</button>
-      <button class="btn btn-ghost btn-sm hidden" id="btn-scores-shortcut">🏆 總排行</button>
-      <button class="btn btn-ghost btn-sm hidden" id="btn-teacher">🧑‍🏫 教師控台</button>
-      <button class="btn btn-ghost btn-sm hidden" id="btn-lock">🔒 鎖定</button>
-    </div>
+    <div class="hdr-actions" id="hdr-teacher-actions"></div>
   </header>
 
   <main>
@@ -842,7 +865,7 @@
           <div class="lock-emblem">⚜️</div>
           <h1 style="font-size:1.45rem;margin-bottom:6px">童軍時間線 V2</h1>
           <p class="muted" style="margin:0 0 16px">
-            請教師輸入密碼解鎖<strong>投影主畫面</strong>；或產生教師控台 QR 碼，改用<strong>手機</strong>操作各桌開局與倒數計時。
+            請教師輸入密碼解鎖<strong>投影主畫面</strong>；解鎖後即可在投影畫面叫出<strong>教師接手 QR 碼</strong>，用手機免再輸密碼直接控場。
           </p>
           <div class="form-row" style="text-align:left">
             <label for="lock-pwd-input">教師解鎖密碼</label>
@@ -853,10 +876,7 @@
           </div>
           <div id="lock-pwd-error" class="banner err hidden" style="text-align:left">密碼錯誤，請再試一次。</div>
           <button class="btn btn-primary btn-block" id="lock-submit" style="padding:12px 16px;font-size:1rem">🔓 解鎖投影主畫面</button>
-
-          <div class="lock-divider">或使用手機遙控開局</div>
-          <button type="button" class="btn btn-amber btn-block" id="btn-lock-teacher-qr" style="padding:11px 16px;font-size:0.95rem">📱 教師開局／控台 QR 碼</button>
-          <p class="tiny" style="margin:12px 0 0">
+          <p class="tiny" style="margin:14px 0 0">
             📱 學生請直接掃描投影畫面上的各桌 QR 碼加入，無需輸入密碼。
           </p>
         </div>
@@ -875,9 +895,21 @@
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
             <span id="home-live-badge" class="live-badge hidden"><span class="live-dot"></span>LIVE 競賽中</span>
-            <button type="button" class="btn btn-amber btn-sm" id="btn-home-export-csv">📥 匯出全部成績 CSV</button>
-            <button type="button" class="btn btn-outline btn-sm" id="btn-home-toggle-qr" title="開賽後可手動展開 QR 碼供遲到學生補掃">📲 顯示／收合 QR 桌卡</button>
-            <button type="button" class="btn btn-outline btn-sm" id="btn-home-open-console">⚙️ 控台設定</button>
+            <button type="button" class="btn btn-amber btn-sm" id="btn-home-teacher-qr">📱 教師接手 QR</button>
+            <button type="button" class="btn btn-outline btn-sm" id="btn-home-export-csv">📥 匯出全部成績 CSV</button>
+            <button type="button" class="btn btn-outline btn-sm hidden" id="btn-home-toggle-qr" title="開賽後可手動展開 QR 碼供遲到學生補掃">📲 展開 QR 桌卡</button>
+            <button type="button" class="btn btn-subtle btn-sm" id="btn-home-lock">🔒 鎖定</button>
+          </div>
+        </div>
+
+        <!-- Wake banner shown when returning to projection screen while previous class rooms are still ended -->
+        <div id="home-wake-banner" class="console-wake-bar hidden" style="margin-top:0;margin-bottom:12px">
+          <div style="font-size:0.86rem;color:#065f46">
+            <strong>☀️ 偵測到上一堂課尚未喚醒：</strong>目前有桌次處於「已結束」狀態，學生尚無法掃碼入桌。
+          </div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap">
+            <button type="button" class="btn btn-primary btn-sm" id="btn-home-wake-fresh">☀️ 喚醒四桌（清空名單開新班）</button>
+            <button type="button" class="btn btn-outline btn-sm" id="btn-home-wake-keep">☀️ 僅喚醒待機（保留名單）</button>
           </div>
         </div>
 
@@ -1056,17 +1088,17 @@
       <div id="play-inline-board" class="hidden"></div>
     </section>
 
-    <!-- SESSION ENDED / FIREBASE SLEEP SCREEN (After Teacher triggers one-click sleep) -->
+    <!-- SESSION ENDED SCREEN (After Teacher triggers one-click end) -->
     <section id="view-ended" class="hidden">
       <div class="card ended-wrap">
         <div class="ended-icon">🌙</div>
         <h2 style="margin-bottom:8px">本次課程已結束，請關閉視窗</h2>
         <p class="muted" style="margin:0 0 16px">
-          教師已啟用休眠省流量模式，本裝置已安全中斷與雲端資料庫的即時連線。感謝今天的積極參與！
+          本次活動已告一段落，感謝今天的積極參與！可關閉視窗，或使用下方按鈕進行離線自主練習。
         </p>
         <div id="ended-summary-box" class="banner ok hidden" style="text-align:left;margin-bottom:16px"></div>
         <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap">
-          <button type="button" class="btn btn-practice btn-sm" id="btn-ended-practice">📚 離線自主練習（不連網）</button>
+          <button type="button" class="btn btn-practice btn-sm" id="btn-ended-practice">📚 離線自主練習</button>
           <button type="button" class="btn btn-outline btn-sm" id="btn-ended-reopen">🔄 重新載入入口</button>
         </div>
       </div>
@@ -1078,33 +1110,38 @@
         <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px">
           <div>
             <h2 style="margin:0">🧑‍🏫 教師總控台</h2>
-            <div class="tiny">管理 T1～T4 主題、模式、倒數秒數與幽靈玩家｜87 張正式牌庫</div>
-          </div>
-          <div style="display:flex;gap:8px;flex-wrap:wrap">
-            <button type="button" class="btn btn-outline btn-sm" id="btn-teacher-qr-share">📱 控台 QR</button>
-            <button type="button" class="btn btn-amber btn-sm" id="btn-export-csv">📥 匯出 CSV</button>
-            <button type="button" class="btn btn-outline btn-sm" id="btn-teacher-logout">🔒 鎖定</button>
+            <div class="tiny">手機控場專用｜管理 T1～T4 設定、開局與遙控投影 QR</div>
           </div>
         </div>
 
         <div class="console-sleep-bar" style="margin-top:12px;margin-bottom:0">
           <div style="font-size:0.84rem;color:#7f1d1d">
-            <strong>🛑 省流量休眠：</strong>下課後按此鍵會將 T1～T4 設為已結束，並讓學生端／投影端主動斷線停止流量。
+            <strong>🛑 下課一鍵結束：</strong>將 T1～T4 設為已結束，並讓學生端與投影端自動斷線省流量。
           </div>
           <button type="button" class="btn btn-danger btn-sm" id="btn-sleep-all-rooms">🛑 一鍵結束所有遊戲（休眠省流量）</button>
         </div>
 
+        <div id="teacher-wake-bar" class="console-wake-bar hidden">
+          <div style="font-size:0.84rem;color:#065f46">
+            <strong>☀️ 喚醒新課程：</strong>目前有桌次已結束，喚醒後學生即可掃碼入桌。
+          </div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap">
+            <button type="button" class="btn btn-primary btn-sm" id="btn-teacher-wake-fresh">☀️ 喚醒並清空名單</button>
+            <button type="button" class="btn btn-outline btn-sm" id="btn-teacher-wake-keep">☀️ 僅喚醒待機</button>
+          </div>
+        </div>
+
         <div class="tabs" style="margin-top:14px">
           <button class="tab-btn active" data-tab="rooms">🎛️ 四桌管理</button>
-          <button class="tab-btn" data-tab="scores">🏆 跨桌總排行</button>
           <button class="tab-btn" data-tab="cards">📚 牌庫預覽（87 張）</button>
         </div>
       </div>
 
       <div id="t-tab-rooms">
-        <div class="card" style="padding:14px 16px;background:#fbf8f0">
-          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
-            <strong style="font-size:0.9rem;color:var(--pine-dark)">⚡ 一鍵套用四桌主題：</strong>
+        <div class="card" style="padding:14px 16px;background:#fbf8f0" id="t-batch-config-card">
+          <div style="font-size:0.94rem;font-weight:900;color:var(--pine-dark);margin-bottom:8px">⚡ 一鍵套用四桌設定（套用後仍可於各桌單獨微調）</div>
+          <div class="batch-cfg-row">
+            <span class="batch-cfg-label">📚 題庫主題</span>
             <button type="button" class="preset-chip" onclick="applyAllRoomsPreset('all')">全選（87張）</button>
             <button type="button" class="preset-chip" onclick="applyAllRoomsPreset('world')">僅世界（42張）</button>
             <button type="button" class="preset-chip" onclick="applyAllRoomsPreset('taiwan')">僅臺灣（45張）</button>
@@ -1112,16 +1149,31 @@
             <button type="button" class="preset-chip" onclick="applyAllRoomsPreset('guide')">僅女童軍（38張）</button>
             <button type="button" class="preset-chip" onclick="applyAllRoomsPreset('split')">恢復各桌獨立主題</button>
           </div>
+          <div class="batch-cfg-row">
+            <span class="batch-cfg-label">👥 賽制模式</span>
+            <button type="button" class="preset-chip" data-batch-mode="solo" onclick="applyAllRoomsConfig({mode:'solo'},'個人賽')">個人賽（每人一台）</button>
+            <button type="button" class="preset-chip" data-batch-mode="team" onclick="applyAllRoomsConfig({mode:'team'},'小隊賽')">小隊賽（共用一台）</button>
+          </div>
+          <div class="batch-cfg-row">
+            <span class="batch-cfg-label">🃏 預設手牌數</span>
+            <button type="button" class="preset-chip" data-batch-hand="3" onclick="applyAllRoomsConfig({handSize:3},'3 張手牌')">3 張（預設）</button>
+            <button type="button" class="preset-chip" data-batch-hand="4" onclick="applyAllRoomsConfig({handSize:4},'4 張手牌')">4 張</button>
+            <button type="button" class="preset-chip" data-batch-hand="5" onclick="applyAllRoomsConfig({handSize:5},'5 張手牌')">5 張</button>
+          </div>
+          <div class="batch-cfg-row">
+            <span class="batch-cfg-label">⏱ 單回合倒數</span>
+            <button type="button" class="preset-chip" data-batch-timer="0" onclick="applyAllRoomsConfig({turnSeconds:0},'關閉倒數（不限時）')">關閉（不限時）</button>
+            <button type="button" class="preset-chip" data-batch-timer="30" onclick="applyAllRoomsConfig({turnSeconds:30},'30 秒倒數')">30 秒</button>
+            <button type="button" class="preset-chip" data-batch-timer="45" onclick="applyAllRoomsConfig({turnSeconds:45},'45 秒倒數')">45 秒</button>
+            <button type="button" class="preset-chip" data-batch-timer="60" onclick="applyAllRoomsConfig({turnSeconds:60},'60 秒倒數')">60 秒</button>
+          </div>
+          <div class="batch-cfg-row">
+            <span class="batch-cfg-label">📅 日期精度</span>
+            <button type="button" class="preset-chip" data-batch-precision="year" onclick="applyAllRoomsConfig({precisionMode:'year'},'一般版（同年皆對）')">一般版（同年皆對）</button>
+            <button type="button" class="preset-chip" data-batch-precision="exact" onclick="applyAllRoomsConfig({precisionMode:'exact'},'進階版（比對月日）')">進階版（比對月日）</button>
+          </div>
         </div>
         <div id="t-rooms-grid" class="grid-2"></div>
-      </div>
-
-      <div id="t-tab-scores" class="hidden">
-        <div id="t-squad-sections"></div>
-        <div class="card">
-          <h3>全體玩家／小隊成績明細</h3>
-          <div class="tbl-scroll" id="t-all-players"></div>
-        </div>
       </div>
 
       <div id="t-tab-cards" class="hidden">
@@ -1624,7 +1676,10 @@
     function buildRoomQrUrl(rid) {
       return `${getBaseUrl()}?room=${encodeURIComponent(rid)}`;
     }
-    function buildTeacherQrUrl() {
+    function buildTeacherQrUrl(autoUnlock = true) {
+      if (autoUnlock) {
+        return `${getBaseUrl()}?view=teacher&tk=${encodeURIComponent(btoa(TEACHER_PWD))}`;
+      }
       return `${getBaseUrl()}?view=teacher`;
     }
 
@@ -1707,6 +1762,10 @@
       soundEnabled: localStorage.getItem(SOUND_KEY) === "1",
       sleeping: false,
       roomsHydrated: {},
+      homeHydrationCaptured: false,
+      homeSawActiveSession: false,
+      homeBaselineEndedAt: 0,
+      lastRemoteQrKey: "",
       myWrongLog: {}             // { [rid]: [{ cardId, gapHint, at, isTimeout }] }
     };
 
@@ -1771,7 +1830,7 @@
       stopTurnTimer();
       closeCardDetailModal();
       closeReviewModal();
-      closeQrModal();
+      closeQrModal(false);
       closePractice(false);
       detachAllRoomListeners();
       try { if (db) db.goOffline(); } catch {}
@@ -1800,6 +1859,11 @@
       }
       db = firebase.database();
       state.sleeping = false;
+      state.roomsHydrated = {};
+      state.homeHydrationCaptured = false;
+      state.homeSawActiveSession = false;
+      state.homeBaselineEndedAt = 0;
+      state.lastRemoteQrKey = "";
       try { db.goOnline(); } catch {}
       attachRoomListeners();
     }
@@ -1821,34 +1885,94 @@
       });
     }
 
+    function getMaxRoomsEndedAt() {
+      return ROOM_IDS.reduce((mx, id) => Math.max(mx, Number(getRoomData(id).endedAt) || 0), 0);
+    }
+
+    function resetHomeSleepBaseline() {
+      if (ROOM_IDS.every(id => state.roomsHydrated[id])) {
+        const allEnded = ROOM_IDS.every(id => getRoomData(id).status === "ended");
+        state.homeHydrationCaptured = true;
+        state.homeSawActiveSession = !allEnded;
+        state.homeBaselineEndedAt = getMaxRoomsEndedAt();
+      } else {
+        state.homeHydrationCaptured = false;
+        state.homeSawActiveSession = false;
+        state.homeBaselineEndedAt = 0;
+      }
+    }
+
+    function syncRemoteProjectedQr() {
+      if (state.currentView !== "home" || state.sleeping) return;
+      let targetRid = null;
+      let targetTs = 0;
+      ROOM_IDS.forEach(id => {
+        const ts = Number(getRoomData(id).projectQr) || 0;
+        if (ts > targetTs) {
+          targetTs = ts;
+          targetRid = id;
+        }
+      });
+
+      if (targetRid && targetTs > 0) {
+        const key = `${targetRid}:${targetTs}`;
+        if (state.lastRemoteQrKey !== key) {
+          state.lastRemoteQrKey = key;
+          openRoomQrModal(targetRid, true);
+        } else if (qrModalContext?.type === "room" && qrModalContext.rid === targetRid) {
+          updateRoomQrModalMeta(targetRid);
+        }
+      } else {
+        if (qrModalContext?.type === "room" && qrModalContext.remote) {
+          closeQrModal(false);
+        }
+        state.lastRemoteQrKey = "";
+      }
+    }
+
     function onRoomDataUpdated(rid) {
       if (state.sleeping) return;
 
-      // 1. 學生端收到所屬桌次 status === 'ended' → 主動休眠斷線
+      // 1. 學生端收到所屬桌次 status === 'ended' → 主動斷線並顯示結束頁
       if ((state.currentView === "play" || state.currentView === "join") && state.myRoomId === rid) {
         const room = getRoomData(rid);
         if (room.status === "ended") {
           const me = state.myPlayerId ? room.players?.[state.myPlayerId] : null;
           const summary = me
             ? `<strong>${esc(formatPlayerLabel(me))}</strong>｜本堂累計 <strong>${Number(me.score) || 0} 分</strong>（答對 ${Number(me.correct) || 0}／答錯 ${Number(me.wrong) || 0}，正確率 ${accuracyText(me)}）`
-            : `<strong>${esc(getRoomConfig(rid).title)}</strong> 已結束課程。`;
+            : `<strong>${esc(getRoomConfig(rid).title)}</strong> 本次活動已結束。`;
           enterSleepMode(summary);
           return;
         }
       }
 
-      // 2. 投影首頁偵測四桌皆為 ended → 自動進入休眠畫面省流量
-      if (state.currentView === "home" && ROOM_IDS.every(id => state.roomsHydrated[id])) {
+      // 2. 投影首頁偵測「本場新觸發」的四桌結束 → 自動休眠斷線（不因上一班遺留 ended 而死循環）
+      if (ROOM_IDS.every(id => state.roomsHydrated[id])) {
         const allEnded = ROOM_IDS.every(id => getRoomData(id).status === "ended");
-        if (allEnded) {
-          const totalPlayers = ROOM_IDS.reduce((sum, id) => sum + getRoomPlayersList(id).length, 0);
-          enterSleepMode(`所有桌次（T1～T4，共 ${totalPlayers} 筆參賽紀錄）已由教師切換為休眠省流量模式。若要開啟新課程，請點下方「重新載入入口」並由教師控台開局。`);
-          return;
+        const maxEndedAt = getMaxRoomsEndedAt();
+        if (!state.homeHydrationCaptured) {
+          state.homeHydrationCaptured = true;
+          state.homeSawActiveSession = !allEnded;
+          state.homeBaselineEndedAt = maxEndedAt;
+        } else if (!allEnded) {
+          state.homeSawActiveSession = true;
+        }
+
+        if (state.currentView === "home" && allEnded) {
+          const isNewlyTriggered = state.homeSawActiveSession || (maxEndedAt > state.homeBaselineEndedAt);
+          if (isNewlyTriggered) {
+            const totalPlayers = ROOM_IDS.reduce((sum, id) => sum + getRoomPlayersList(id).length, 0);
+            enterSleepMode(`所有桌次（T1～T4，共 ${totalPlayers} 筆參賽紀錄）已結束本次課程並暫停連線。若要開啟新課程，請點下方「重新載入入口」。`);
+            return;
+          }
         }
       }
 
       // 3. 依目前畫面局部重繪
-      if (state.currentView === "home") renderHomeView();
+      if (state.currentView === "home") {
+        renderHomeView();
+        syncRemoteProjectedQr();
+      }
       if (state.currentView === "join" && state.myRoomId === rid) renderJoinView(rid);
       if (state.currentView === "play" && state.myRoomId === rid) renderPlayView();
       if (state.currentView === "teacher") renderTeacherView();
@@ -1860,12 +1984,6 @@
     // =========================================================================
     function updateHeaderUi() {
       const unlocked = state.teacherUnlocked && !state.sleeping;
-      const inStudent = state.currentView === "join" || state.currentView === "play";
-      const showNav = unlocked && !inStudent;
-      $("btn-home")?.classList.toggle("hidden", !showNav);
-      $("btn-scores-shortcut")?.classList.toggle("hidden", !showNav);
-      $("btn-teacher")?.classList.toggle("hidden", !showNav);
-      $("btn-lock")?.classList.toggle("hidden", !showNav);
       $("btn-cancel-join")?.classList.toggle("hidden", !unlocked);
     }
 
@@ -1894,8 +2012,10 @@
       if (state.postUnlockView === "teacher") {
         openTeacherView("rooms");
       } else {
+        resetHomeSleepBaseline();
         setActiveView("home");
         renderHomeView();
+        syncRemoteProjectedQr();
       }
     }
 
@@ -1903,6 +2023,7 @@
       state.teacherUnlocked = false;
       sessionStorage.removeItem(UNLOCK_KEY);
       state.postUnlockView = "home";
+      closeQrModal(false);
       setActiveView("lock");
       setTimeout(() => $("lock-pwd-input")?.focus(), 50);
     }
@@ -1914,9 +2035,10 @@
         return;
       }
       if (state.sleeping) initFirebase();
-      state.teacherTab = tab;
+      const validTab = tab === "cards" ? "cards" : "rooms";
+      state.teacherTab = validTab;
       setActiveView("teacher");
-      switchTeacherTab(tab);
+      switchTeacherTab(validTab);
       renderTeacherView();
     }
 
@@ -1966,10 +2088,12 @@
     function renderHomeView() {
       const anyPlaying = ROOM_IDS.some(rid => getRoomData(rid).status === "playing");
       const anyFinished = ROOM_IDS.some(rid => getRoomData(rid).status === "finished");
+      const anyEnded = ROOM_IDS.some(rid => getRoomData(rid).status === "ended");
       const { solo, team, all } = getAllPlayersGrouped();
       const showLiveMode = anyPlaying || (anyFinished && all.length > 0);
 
       $("home-live-badge")?.classList.toggle("hidden", !anyPlaying);
+      $("home-wake-banner")?.classList.toggle("hidden", !anyEnded);
       $("home-live-room-strip")?.classList.toggle("hidden", !showLiveMode);
       $("home-f1-board")?.classList.toggle("hidden", !showLiveMode);
 
@@ -1985,7 +2109,7 @@
         ? "🏎️ 教室投影直播｜各桌即時戰況與 F1 排行"
         : "投影主畫面｜點擊各桌展開 QR 碼";
       $("home-subheading").textContent = showLiveMode
-        ? "競賽進行中已自動收合 QR 桌卡；若需遲到學生補掃，可點右側「📲 展開 QR 桌卡」。"
+        ? "競賽進行中已自動收合 QR 桌卡；若需遲到學生補掃，可點右側「📲 展開 QR 桌卡」或由教師手機遙控跳出。"
         : "各隊就位後點擊桌卡展開 QR 碼；開賽後畫面會自動切換為 F1 即時排行。";
 
       // Pre-game QR Table Cards
@@ -1999,7 +2123,7 @@
           const stBadge = st === "playing"
             ? `<span class="pill ok">進行中</span>`
             : (st === "finished" ? `<span class="pill indigo">已結算</span>`
-              : (st === "ended" ? `<span class="pill err">已休眠</span>` : `<span class="pill amber">等待加入</span>`));
+              : (st === "ended" ? `<span class="pill err">已結束</span>` : `<span class="pill amber">等待加入</span>`));
           return `
             <div class="table-tile" data-open-qr="${rid}">
               <div style="display:flex;justify-content:space-between;align-items:center">
@@ -2847,23 +2971,39 @@
     // [V2 PART 2] 教師總控台（四桌設定、踢除幽靈玩家、一鍵休眠、牌庫掃描與 CSV）
     // =========================================================================
     function switchTeacherTab(tab) {
-      state.teacherTab = tab;
+      const validTab = tab === "cards" ? "cards" : "rooms";
+      state.teacherTab = validTab;
       document.querySelectorAll("#view-teacher .tab-btn").forEach(b => {
-        b.classList.toggle("active", b.dataset.tab === tab);
+        b.classList.toggle("active", b.dataset.tab === validTab);
       });
-      $("t-tab-rooms").classList.toggle("hidden", tab !== "rooms");
-      $("t-tab-scores").classList.toggle("hidden", tab !== "scores");
-      $("t-tab-cards").classList.toggle("hidden", tab !== "cards");
+      $("t-tab-rooms")?.classList.toggle("hidden", validTab !== "rooms");
+      $("t-tab-cards")?.classList.toggle("hidden", validTab !== "cards");
       renderTeacherView();
     }
 
     function renderTeacherView() {
+      const anyEnded = ROOM_IDS.some(rid => getRoomData(rid).status === "ended");
+      $("teacher-wake-bar")?.classList.toggle("hidden", !anyEnded);
       if (state.teacherTab === "rooms") renderTeacherRoomsTab();
-      else if (state.teacherTab === "scores") renderTeacherScoresTab();
       else if (state.teacherTab === "cards") renderTeacherCardsTab();
     }
 
+    function syncBatchConfigHighlights() {
+      const cfgs = ROOM_IDS.map(rid => getRoomConfig(rid));
+      const allSame = (fn) => cfgs.every(c => fn(c) === fn(cfgs[0])) ? fn(cfgs[0]) : null;
+      const modeVal = allSame(c => c.mode);
+      const handVal = allSame(c => c.handSize);
+      const timerVal = allSame(c => c.turnSeconds);
+      const precVal = allSame(c => c.precisionMode);
+
+      document.querySelectorAll("[data-batch-mode]").forEach(b => b.classList.toggle("active", b.dataset.batchMode === modeVal));
+      document.querySelectorAll("[data-batch-hand]").forEach(b => b.classList.toggle("active", Number(b.dataset.batchHand) === handVal));
+      document.querySelectorAll("[data-batch-timer]").forEach(b => b.classList.toggle("active", Number(b.dataset.batchTimer) === timerVal));
+      document.querySelectorAll("[data-batch-precision]").forEach(b => b.classList.toggle("active", b.dataset.batchPrecision === precVal));
+    }
+
     function renderTeacherRoomsTab() {
+      syncBatchConfigHighlights();
       const grid = $("t-rooms-grid");
       if (!grid) return;
 
@@ -2874,7 +3014,8 @@
         const totalCards = deckByThemes(cfg.themeKeys).length;
         const est = computeHandEstimate(totalCards, players.length, cfg.handSize);
         const st = room.status || "waiting";
-        const stLabel = { waiting: "等待中", playing: "進行中", finished: "已結算", ended: "已休眠" }[st] || st;
+        const stLabel = { waiting: "等待中", playing: "進行中", finished: "已結算", ended: "已結束（休眠）" }[st] || st;
+        const isProjectingQr = Number(room.projectQr) > 0;
 
         const estText = players.length === 0
           ? `在場 0 席｜可用牌 ${est.usable} 張（已扣起點）→ 預設發 ${cfg.handSize} 張`
@@ -2954,7 +3095,7 @@
               <button type="button" class="btn btn-amber btn-sm" data-act-end="${rid}">⏹ 結束本局</button>
               <button type="button" class="btn btn-outline btn-sm" data-act-zero="${rid}">🔄 歸零重比</button>
               <button type="button" class="btn btn-danger btn-sm" data-act-clear="${rid}">🗑 清空重置</button>
-              <button type="button" class="btn btn-subtle btn-sm" data-act-qr="${rid}">📲 QR</button>
+              <button type="button" class="btn ${isProjectingQr ? "btn-amber" : "btn-subtle"} btn-sm" data-act-qr="${rid}">${isProjectingQr ? "📡 關閉投影 QR" : "📡 投影此桌 QR"}</button>
             </div>
           </div>`;
       }).join("");
@@ -2995,7 +3136,7 @@
       grid.querySelectorAll("[data-act-end]").forEach(b => b.addEventListener("click", () => endRoomGame(b.dataset.actEnd)));
       grid.querySelectorAll("[data-act-zero]").forEach(b => b.addEventListener("click", () => resetScoresOnly(b.dataset.actZero)));
       grid.querySelectorAll("[data-act-clear]").forEach(b => b.addEventListener("click", () => clearRoomAll(b.dataset.actClear)));
-      grid.querySelectorAll("[data-act-qr]").forEach(b => b.addEventListener("click", () => openRoomQrModal(b.dataset.actQr)));
+      grid.querySelectorAll("[data-act-qr]").forEach(b => b.addEventListener("click", () => toggleProjectRoomQr(b.dataset.actQr)));
     }
 
     async function updateRoomConfigField(rid, patch) {
@@ -3033,10 +3174,78 @@
       for (const rid of ROOM_IDS) {
         await saveRoomThemes(rid, preset.keys);
       }
-      showBanner(`✅ 已將四桌統一套用：${preset.label}`, "ok");
+      showBanner(`✅ 已將四桌統一套用主題：${preset.label}`, "ok");
       setTimeout(() => showBanner(""), 2500);
     }
     window.applyAllRoomsPreset = applyAllRoomsPreset;
+
+    async function applyAllRoomsConfig(patch, labelText = "") {
+      if (!db) return;
+      const updates = {};
+      ROOM_IDS.forEach(rid => {
+        Object.entries(patch).forEach(([k, v]) => {
+          updates[`rooms/${rid}/config/${k}`] = v;
+        });
+      });
+      try {
+        await db.ref().update(updates);
+        showBanner(`✅ 已將四桌統一套用：${labelText || JSON.stringify(patch)}`, "ok");
+        setTimeout(() => showBanner(""), 2500);
+      } catch (err) {
+        alert("批次套用設定失敗：" + err.message);
+      }
+    }
+    window.applyAllRoomsConfig = applyAllRoomsConfig;
+
+    async function toggleProjectRoomQr(rid) {
+      if (!db) return;
+      const isOn = Number(getRoomData(rid).projectQr) > 0;
+      const updates = {};
+      if (isOn) {
+        updates[`rooms/${rid}/projectQr`] = 0;
+      } else {
+        const now = Date.now();
+        ROOM_IDS.forEach(id => {
+          updates[`rooms/${id}/projectQr`] = (id === rid) ? now : 0;
+        });
+      }
+      try {
+        await db.ref().update(updates);
+        showBanner(
+          isOn ? `已關閉教室投影畫面的 ${rid} QR 碼。` : `📡 已送出遙控指令：教室投影畫面將跳出 ${rid} 補掃 QR 碼！`,
+          "ok"
+        );
+        setTimeout(() => showBanner(""), 2600);
+      } catch (err) {
+        alert("遙控投影 QR 失敗（請確認新版 database.rules.json 已發佈）：" + err.message);
+      }
+    }
+
+    async function wakeAllRooms(clearPlayers = false) {
+      if (!db) return;
+      const msg = clearPlayers
+        ? "確定要喚醒 T1～T4 並清空上一堂課的所有名單與成績，準備開啟新班級嗎？"
+        : "確定要將 T1～T4 從已結束狀態喚醒為「等待加入」（保留現有名單）嗎？";
+      if (!confirm(msg)) return;
+      const updates = {};
+      ROOM_IDS.forEach(rid => {
+        updates[`rooms/${rid}/status`] = "waiting";
+        updates[`rooms/${rid}/endedAt`] = null;
+        updates[`rooms/${rid}/projectQr`] = 0;
+        if (clearPlayers) {
+          updates[`rooms/${rid}/players`] = null;
+          updates[`rooms/${rid}/game`] = null;
+        }
+      });
+      try {
+        await db.ref().update(updates);
+        state.homeSawActiveSession = true;
+        showBanner(clearPlayers ? "☀️ 已喚醒四桌並清空上堂名單，新班級可開始掃碼！" : "☀️ 已喚醒四桌為等待加入狀態。", "ok");
+        setTimeout(() => showBanner(""), 3000);
+      } catch (err) {
+        alert("喚醒四桌失敗：" + err.message);
+      }
+    }
 
     async function kickPlayer(rid, pid) {
       const room = getRoomData(rid);
@@ -3113,6 +3322,7 @@
 
       updates[`rooms/${rid}/status`] = "playing";
       updates[`rooms/${rid}/endedAt`] = null;
+      updates[`rooms/${rid}/projectQr`] = 0;
       updates[`rooms/${rid}/game`] = {
         timeline: [startCard],
         deck: pool,
@@ -3199,6 +3409,7 @@
       ROOM_IDS.forEach(rid => {
         updates[`rooms/${rid}/status`] = "ended";
         updates[`rooms/${rid}/endedAt`] = now;
+        updates[`rooms/${rid}/projectQr`] = 0;
       });
       try {
         await db.ref().update(updates);
@@ -3597,40 +3808,51 @@
       const cfg = getRoomConfig(rid);
       const room = getRoomData(rid);
       const count = getRoomPlayersList(rid).length;
-      $("qr-status-pill").textContent = { waiting: "等待加入", playing: "進行中", finished: "已結算", ended: "已休眠" }[room.status || "waiting"] || "等待加入";
+      $("qr-status-pill").textContent = { waiting: "等待加入", playing: "進行中", finished: "已結算", ended: "已結束" }[room.status || "waiting"] || "等待加入";
       $("qr-count-pill").textContent = `已加入 ${count} ${cfg.mode === "team" ? "隊" : "人"}`;
       $("qr-title").textContent = `${cfg.title}｜掃碼加入`;
       $("qr-theme-pills").innerHTML = renderThemePillsHtml(cfg.themeKeys);
     }
 
-    function openRoomQrModal(rid) {
-      qrModalContext = { type: "room", rid };
+    function openRoomQrModal(rid, isRemote = false) {
+      qrModalContext = { type: "room", rid, remote: !!isRemote };
       const url = buildRoomQrUrl(rid);
       updateRoomQrModalMeta(rid);
       renderQrCanvas(url);
       const note = $("qr-note");
-      note.textContent = "📱 學生用平板／手機掃碼即可直接入桌，無須輸入密碼。";
+      note.textContent = isRemote
+        ? "📡 教師端遙控顯示中｜學生用平板／手機掃碼即可直接補掃入桌。"
+        : "📱 學生用平板／手機掃碼即可直接入桌，無須輸入密碼。";
       note.classList.remove("hidden");
+      const openBtn = $("qr-open-direct");
+      if (openBtn) openBtn.textContent = "👆 直接入桌";
       $("qr-modal")?.classList.remove("hidden");
     }
 
     function openTeacherQrModal() {
-      qrModalContext = { type: "teacher" };
-      const url = buildTeacherQrUrl();
+      qrModalContext = { type: "teacher", remote: false };
+      const url = buildTeacherQrUrl(true);
       $("qr-status-pill").textContent = "教師專屬";
-      $("qr-count-pill").textContent = "手機友善控台";
-      $("qr-title").textContent = "📱 教師開局／手機控台 QR 碼";
-      $("qr-theme-pills").innerHTML = `<span class="pill indigo">需輸入教師密碼</span><span class="pill amber">不影響教室投影</span>`;
+      $("qr-count-pill").textContent = "手機免再輸密碼";
+      $("qr-title").textContent = "📱 教師接手｜手機控台 QR 碼";
+      $("qr-theme-pills").innerHTML = `<span class="pill ok">掃碼直接進入控台</span><span class="pill amber">接手後關閉此窗即可投影</span>`;
       renderQrCanvas(url);
       const note = $("qr-note");
-      note.textContent = "🔐 請老師用手機掃碼並輸入教師密碼，即可遠端控制四桌開局、倒數計時與下課休眠。";
+      note.textContent = "🔐 本 QR 碼含一次性自動驗證；請用老師手機掃碼直接進入總控台，完成後關閉本視窗即可安心投影給全班。";
       note.classList.remove("hidden");
+      const openBtn = $("qr-open-direct");
+      if (openBtn) openBtn.textContent = "👆 本機直接開啟控台";
       $("qr-modal")?.classList.remove("hidden");
     }
 
-    function closeQrModal() {
+    function closeQrModal(syncClearRemote = true) {
+      const prev = qrModalContext;
       qrModalContext = null;
       $("qr-modal")?.classList.add("hidden");
+      if (syncClearRemote && prev?.type === "room" && prev.remote && db && !state.sleeping) {
+        state.lastRemoteQrKey = "";
+        db.ref(`rooms/${prev.rid}/projectQr`).set(0).catch(() => {});
+      }
     }
 
     // =========================================================================
@@ -3643,19 +3865,16 @@
     });
     $("lock-submit")?.addEventListener("click", unlockTeacher);
     $("lock-pwd-input")?.addEventListener("keydown", e => { if (e.key === "Enter") unlockTeacher(); });
-    $("btn-lock-teacher-qr")?.addEventListener("click", openTeacherQrModal);
 
-    $("btn-home")?.addEventListener("click", () => { setActiveView("home"); renderHomeView(); });
-    $("btn-scores-shortcut")?.addEventListener("click", () => openTeacherView("scores"));
-    $("btn-teacher")?.addEventListener("click", () => openTeacherView("rooms"));
-    $("btn-lock")?.addEventListener("click", lockTeacher);
-
+    $("btn-home-teacher-qr")?.addEventListener("click", openTeacherQrModal);
     $("btn-home-export-csv")?.addEventListener("click", exportAllScoresCsv);
     $("btn-home-toggle-qr")?.addEventListener("click", () => {
       state.homeForceShowQr = !state.homeForceShowQr;
       renderHomeView();
     });
-    $("btn-home-open-console")?.addEventListener("click", () => openTeacherView("rooms"));
+    $("btn-home-lock")?.addEventListener("click", lockTeacher);
+    $("btn-home-wake-fresh")?.addEventListener("click", () => wakeAllRooms(true));
+    $("btn-home-wake-keep")?.addEventListener("click", () => wakeAllRooms(false));
 
     $("join-squad-picker")?.querySelectorAll(".squad-btn").forEach(btn => {
       btn.addEventListener("click", () => {
@@ -3689,12 +3908,14 @@
     $("btn-play-open-review")?.addEventListener("click", openReviewModal);
 
     $("btn-ended-practice")?.addEventListener("click", openPractice);
-    $("btn-ended-reopen")?.addEventListener("click", () => location.reload());
+    $("btn-ended-reopen")?.addEventListener("click", () => {
+      sessionStorage.removeItem(UNLOCK_KEY);
+      location.href = getBaseUrl();
+    });
 
-    $("btn-teacher-qr-share")?.addEventListener("click", openTeacherQrModal);
-    $("btn-export-csv")?.addEventListener("click", exportAllScoresCsv);
-    $("btn-teacher-logout")?.addEventListener("click", lockTeacher);
     $("btn-sleep-all-rooms")?.addEventListener("click", sleepAllRooms);
+    $("btn-teacher-wake-fresh")?.addEventListener("click", () => wakeAllRooms(true));
+    $("btn-teacher-wake-keep")?.addEventListener("click", () => wakeAllRooms(false));
     document.querySelectorAll("#view-teacher .tab-btn").forEach(btn => {
       btn.addEventListener("click", () => switchTeacherTab(btn.dataset.tab));
     });
@@ -3724,8 +3945,8 @@
     $("review-modal")?.addEventListener("click", e => { if (e.target.id === "review-modal") closeReviewModal(); });
 
     // QR modal bindings
-    $("qr-close")?.addEventListener("click", closeQrModal);
-    $("qr-modal")?.addEventListener("click", e => { if (e.target.id === "qr-modal") closeQrModal(); });
+    $("qr-close")?.addEventListener("click", () => closeQrModal(true));
+    $("qr-modal")?.addEventListener("click", e => { if (e.target.id === "qr-modal") closeQrModal(true); });
     $("qr-copy")?.addEventListener("click", async () => {
       const text = $("qr-url").textContent;
       try {
@@ -3744,11 +3965,24 @@
       else if (ctx.type === "teacher") openTeacherView("rooms");
     });
 
-    // 啟動初始化 & URL 路由解析（支援 ?room=T1~T4 與 ?view=teacher）
+    // 啟動初始化 & URL 路由解析（支援 ?room=T1~T4 與 ?view=teacher&tk=...）
     initFirebase();
     const params = new URLSearchParams(location.search);
     const qRoom = (params.get("room") || "").toUpperCase();
     const qView = (params.get("view") || "").toLowerCase();
+    const qTk = params.get("tk") || "";
+
+    if (qView === "teacher" && qTk) {
+      try {
+        if (atob(qTk) === TEACHER_PWD) {
+          state.teacherUnlocked = true;
+          sessionStorage.setItem(UNLOCK_KEY, "1");
+        }
+      } catch {}
+      try {
+        history.replaceState(null, "", `${getBaseUrl()}?view=teacher`);
+      } catch {}
+    }
 
     if (qRoom && ROOM_IDS.includes(qRoom)) {
       openJoin(qRoom);
@@ -3761,8 +3995,10 @@
         setTimeout(() => $("lock-pwd-input")?.focus(), 50);
       }
     } else if (state.teacherUnlocked) {
+      resetHomeSleepBaseline();
       setActiveView("home");
       renderHomeView();
+      syncRemoteProjectedQr();
     } else {
       setActiveView("lock");
       setTimeout(() => $("lock-pwd-input")?.focus(), 50);
