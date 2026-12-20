@@ -1,0 +1,196 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "rooms": {
+      "$roomId": {
+        ".read": "$roomId === 'T1' || $roomId === 'T2' || $roomId === 'T3' || $roomId === 'T4'",
+        "status": {
+          ".write": "($roomId === 'T1' || $roomId === 'T2' || $roomId === 'T3' || $roomId === 'T4') && newData.exists()",
+          ".validate": "newData.isString() && (newData.val() === 'waiting' || newData.val() === 'playing' || newData.val() === 'finished' || newData.val() === 'ended')"
+        },
+        "endedAt": {
+          ".write": "$roomId === 'T1' || $roomId === 'T2' || $roomId === 'T3' || $roomId === 'T4'",
+          ".validate": "newData.isNumber() && newData.val() >= 0"
+        },
+        "projectQr": {
+          ".write": "($roomId === 'T1' || $roomId === 'T2' || $roomId === 'T3' || $roomId === 'T4') && newData.exists()",
+          ".validate": "newData.isNumber() && newData.val() >= 0"
+        },
+        "config": {
+          ".write": "($roomId === 'T1' || $roomId === 'T2' || $roomId === 'T3' || $roomId === 'T4') && newData.exists()",
+          "mode": {
+            ".validate": "newData.isString() && (newData.val() === 'team' || newData.val() === 'solo')"
+          },
+          "theme": {
+            ".validate": "newData.isString() && (newData.val() === 'world_scout' || newData.val() === 'roc_scout' || newData.val() === 'world_guide' || newData.val() === 'tw_guide' || newData.val() === 'all')"
+          },
+          "themes": {
+            ".validate": "newData.child('world_scout').val() === true || newData.child('roc_scout').val() === true || newData.child('world_guide').val() === true || newData.child('tw_guide').val() === true",
+            "world_scout": {
+              ".validate": "newData.isBoolean()"
+            },
+            "roc_scout": {
+              ".validate": "newData.isBoolean()"
+            },
+            "world_guide": {
+              ".validate": "newData.isBoolean()"
+            },
+            "tw_guide": {
+              ".validate": "newData.isBoolean()"
+            },
+            "$other": {
+              ".validate": false
+            }
+          },
+          "title": {
+            ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 60"
+          },
+          "handSize": {
+            ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 15"
+          },
+          "soloCount": {
+            ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 30"
+          },
+          "turnSeconds": {
+            ".validate": "newData.isNumber() && (newData.val() === 0 || newData.val() === 30 || newData.val() === 45 || newData.val() === 60)"
+          },
+          "precisionMode": {
+            ".validate": "newData.isString() && (newData.val() === 'year' || newData.val() === 'exact')"
+          },
+          "updatedAt": {
+            ".validate": "newData.isNumber() && newData.val() >= 0"
+          },
+          "$other": {
+            ".validate": false
+          }
+        },
+        "game": {
+          ".write": "$roomId === 'T1' || $roomId === 'T2' || $roomId === 'T3' || $roomId === 'T4'",
+          "timeline": {
+            "$idx": {
+              ".validate": "$idx.matches(/^[0-9]+$/) && newData.isString() && newData.val().matches(/^(ws(0[1-9]|1[0-9]|2[0-4])|rc(0[1-9]|1[0-9]|2[0-5])|wg(0[1-9]|1[0-8])|tg(0[1-9]|1[0-9]|20))$/)"
+            }
+          },
+          "deck": {
+            "$idx": {
+              ".validate": "$idx.matches(/^[0-9]+$/) && newData.isString() && newData.val().matches(/^(ws(0[1-9]|1[0-9]|2[0-4])|rc(0[1-9]|1[0-9]|2[0-5])|wg(0[1-9]|1[0-8])|tg(0[1-9]|1[0-9]|20))$/)"
+            }
+          },
+          "discard": {
+            "$idx": {
+              ".validate": "$idx.matches(/^[0-9]+$/) && newData.isString() && newData.val().matches(/^(ws(0[1-9]|1[0-9]|2[0-4])|rc(0[1-9]|1[0-9]|2[0-5])|wg(0[1-9]|1[0-8])|tg(0[1-9]|1[0-9]|20))$/)"
+            }
+          },
+          "turnOrder": {
+            "$idx": {
+              ".validate": "$idx.matches(/^[0-9]+$/) && newData.isString() && newData.val().matches(/^(s[1-4]_n[1-9][0-9]*|team_[1-4])$/)"
+            }
+          },
+          "turnIndex": {
+            ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 500"
+          },
+          "roundNum": {
+            ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 999"
+          },
+          "isTiebreak": {
+            ".validate": "newData.isBoolean()"
+          },
+          "roundCleared": {
+            "$idx": {
+              ".validate": "$idx.matches(/^[0-9]+$/) && newData.isString() && newData.val().matches(/^(s[1-4]_n[1-9][0-9]*|team_[1-4])$/)"
+            }
+          },
+          "startedAt": {
+            ".validate": "newData.isNumber() && newData.val() >= 0"
+          },
+          "turnStartedAt": {
+            ".validate": "newData.isNumber() && newData.val() >= 0"
+          },
+          "winner": {
+            ".validate": "newData.isString() && (newData.val() === '' || newData.val().matches(/^(s[1-4]_n[1-9][0-9]*|team_[1-4])$/))"
+          },
+          "lastAction": {
+            ".validate": "newData.hasChildren(['text', 'ok', 'cardId', 'at'])",
+            "text": {
+              ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 300"
+            },
+            "ok": {
+              ".validate": "newData.isBoolean()"
+            },
+            "cardId": {
+              ".validate": "newData.isString() && (newData.val() === '' || newData.val().matches(/^(ws(0[1-9]|1[0-9]|2[0-4])|rc(0[1-9]|1[0-9]|2[0-5])|wg(0[1-9]|1[0-8])|tg(0[1-9]|1[0-9]|20))$/))"
+            },
+            "at": {
+              ".validate": "newData.isNumber() && newData.val() >= 0"
+            },
+            "$other": {
+              ".validate": false
+            }
+          },
+          "$other": {
+            ".validate": false
+          }
+        },
+        "players": {
+          ".write": "$roomId === 'T1' || $roomId === 'T2' || $roomId === 'T3' || $roomId === 'T4'",
+          "$pid": {
+            ".validate": "$pid.matches(/^(s[1-4]_n[1-9][0-9]*|team_[1-4])$/) && newData.hasChildren(['id', 'name', 'squad'])",
+            "id": {
+              ".validate": "newData.isString() && newData.val() === $pid"
+            },
+            "squad": {
+              ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 4"
+            },
+            "seatNo": {
+              ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 999999"
+            },
+            "name": {
+              ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 32"
+            },
+            "score": {
+              ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 100000"
+            },
+            "correct": {
+              ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 10000"
+            },
+            "wrong": {
+              ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 10000"
+            },
+            "streak": {
+              ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 10000"
+            },
+            "hand": {
+              "$idx": {
+                ".validate": "$idx.matches(/^[0-9]+$/) && newData.isString() && newData.val().matches(/^(ws(0[1-9]|1[0-9]|2[0-4])|rc(0[1-9]|1[0-9]|2[0-5])|wg(0[1-9]|1[0-8])|tg(0[1-9]|1[0-9]|20))$/)"
+              }
+            },
+            "wrongCards": {
+              "$idx": {
+                ".validate": "$idx.matches(/^[0-9]+$/) && newData.isString() && newData.val().matches(/^(ws(0[1-9]|1[0-9]|2[0-4])|rc(0[1-9]|1[0-9]|2[0-5])|wg(0[1-9]|1[0-8])|tg(0[1-9]|1[0-9]|20))$/)"
+              }
+            },
+            "finished": {
+              ".validate": "newData.isBoolean()"
+            },
+            "finishMs": {
+              ".validate": "newData.isNumber() && newData.val() >= 0"
+            },
+            "joinedAt": {
+              ".validate": "newData.isNumber() && newData.val() >= 0"
+            },
+            "lastSeen": {
+              ".validate": "newData.isNumber() && newData.val() >= 0"
+            },
+            "$other": {
+              ".validate": false
+            }
+          }
+        },
+        "$other": {
+          ".validate": false
+        }
+      }
+    }
+  }
+}
