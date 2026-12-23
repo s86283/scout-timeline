@@ -839,6 +839,18 @@
       flex-wrap: wrap;
       gap: 10px;
     }
+    .console-start-bar {
+      background: #e6efe9;
+      border: 2px solid #256f46;
+      border-radius: 12px;
+      padding: 12px 14px;
+      margin-top: 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
     .batch-cfg-row {
       display: flex;
       align-items: center;
@@ -855,46 +867,279 @@
       min-width: 108px;
     }
 
-    /* Teacher Console: Bottom Fixed Dock + iOS Safe Area + Room Focus Bar + Collapsible Batch */
+    /* Teacher Console V2.1: Top Sticky Bar + 4-Tab Dock + Live Turn Box + Collapsible Settings + Toast */
     #view-teacher {
       padding-bottom: calc(86px + env(safe-area-inset-bottom, 0px));
+    }
+    .teacher-top-bar {
+      position: sticky;
+      top: 0;
+      z-index: 65;
+      background: rgba(255, 253, 248, 0.96);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border: 1.5px solid var(--border);
+      border-radius: 14px;
+      box-shadow: 0 4px 14px rgba(24, 42, 33, 0.08);
+      padding: 8px 12px;
+      margin-bottom: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .teacher-top-meta {
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .teacher-top-title {
+      font-size: 0.95rem;
+      font-weight: 900;
+      color: var(--pine-dark);
+      line-height: 1.2;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .teacher-top-sub {
+      font-size: 0.76rem;
+      color: var(--muted);
+      font-weight: 700;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .teacher-sleep-notice {
+      background: #fef2f2;
+      border: 1.5px solid #fca5a5;
+      color: #991b1b;
+      border-radius: 12px;
+      padding: 8px 12px;
+      margin-bottom: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 0.82rem;
+      font-weight: 700;
     }
     .teacher-dock {
       position: fixed;
       left: 0; right: 0; bottom: 0;
       z-index: 80;
-      background: rgba(255, 253, 248, 0.96);
+      background: rgba(255, 253, 248, 0.97);
       backdrop-filter: blur(10px);
       -webkit-backdrop-filter: blur(10px);
       border-top: 1.5px solid var(--border);
       box-shadow: 0 -4px 18px rgba(24, 42, 33, 0.12);
-      padding: 8px 12px calc(8px + env(safe-area-inset-bottom, 0px));
+      padding: 6px 8px calc(6px + env(safe-area-inset-bottom, 0px));
       display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 10px;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 6px;
     }
     .dock-btn {
       appearance: none;
-      border: 1.5px solid var(--border);
-      background: #fff;
-      color: var(--ink);
+      border: 1.5px solid transparent;
+      background: transparent;
+      color: var(--muted);
       border-radius: 12px;
-      padding: 10px 12px;
-      min-height: 48px;
+      padding: 6px 4px;
+      min-height: 52px;
       font-weight: 800;
-      font-size: 0.95rem;
+      font-size: 0.75rem;
       cursor: pointer;
-      display: inline-flex;
+      display: flex;
+      flex-direction: column;
       align-items: center;
       justify-content: center;
-      gap: 6px;
+      gap: 2px;
+      line-height: 1.15;
       transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
     }
+    .dock-btn .dock-ico { font-size: 1.15rem; line-height: 1.1; }
     .dock-btn.active {
       background: var(--pine);
       border-color: var(--pine);
       color: #fff;
       box-shadow: 0 3px 10px rgba(30, 77, 59, 0.24);
+    }
+
+    /* Teacher Live Turn & Emergency Control Box */
+    .live-turn-box {
+      background: linear-gradient(135deg, #f0fdf4 0%, #ecfdf5 100%);
+      border: 1.5px solid #86efac;
+      border-radius: 12px;
+      padding: 10px 12px;
+      margin-bottom: 10px;
+    }
+    .live-turn-box.tie {
+      background: linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%);
+      border-color: #f59e0b;
+    }
+    .live-turn-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      margin-bottom: 6px;
+    }
+    .live-turn-player {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 8px;
+    }
+    .live-timer-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 3px 10px;
+      border-radius: 999px;
+      background: #fff;
+      border: 1.5px solid #86efac;
+      color: #166534;
+      font-weight: 900;
+      font-size: 0.84rem;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+    .live-timer-badge.warn {
+      background: #fef3c7;
+      border-color: #f59e0b;
+      color: #92400e;
+    }
+    .live-timer-badge.urgent {
+      background: #fee2e2;
+      border-color: #ef4444;
+      color: #b91c1c;
+    }
+    .live-emergency-row {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .live-emergency-row .btn {
+      flex: 1 1 120px;
+      justify-content: center;
+    }
+    .room-primary-actions {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      margin: 8px 0;
+    }
+    .room-primary-actions .btn {
+      flex: 1 1 auto;
+      justify-content: center;
+    }
+    .room-settings-details {
+      margin-top: 10px;
+      background: #fbf8f0;
+      border: 1.5px solid var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+    }
+    .room-settings-details summary {
+      list-style: none;
+      cursor: pointer;
+      padding: 10px 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.86rem;
+      font-weight: 800;
+      color: var(--pine-dark);
+      user-select: none;
+    }
+    .room-settings-details summary::-webkit-details-marker { display: none; }
+    .room-settings-summary-meta {
+      font-size: 0.75rem;
+      font-weight: 700;
+      color: var(--muted);
+      flex: 1;
+      text-align: right;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .room-settings-details .settings-chevron {
+      transition: transform 0.18s ease;
+      font-size: 0.78rem;
+      color: var(--muted);
+    }
+    .room-settings-details[open] .settings-chevron { transform: rotate(180deg); }
+    .room-settings-body {
+      padding: 10px 12px 12px;
+      border-top: 1px dashed var(--border);
+      background: #fffdf8;
+    }
+    .player-kick-chip.is-turn {
+      background: #ecfdf5;
+      border-color: #22c55e;
+      box-shadow: 0 0 0 2px rgba(34, 197, 94, 0.18);
+    }
+
+    /* Floating Toast Notification */
+    .app-toast {
+      position: fixed;
+      left: 50%;
+      bottom: calc(82px + env(safe-area-inset-bottom, 0px));
+      transform: translateX(-50%) translateY(16px);
+      z-index: 220;
+      max-width: min(92vw, 440px);
+      background: #15382b;
+      color: #fff;
+      border-radius: 999px;
+      padding: 10px 18px;
+      font-size: 0.88rem;
+      font-weight: 800;
+      box-shadow: 0 8px 24px rgba(15, 36, 28, 0.28);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+      text-align: center;
+      line-height: 1.35;
+    }
+    .app-toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+    .app-toast.warn { background: #92400e; }
+    .app-toast.err { background: #991b1b; }
+
+    /* System Tab Status & Sleep Modal */
+    .sys-room-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+      margin-top: 8px;
+    }
+    .sys-room-item {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px 10px;
+      background: #fffdf8;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+    }
+    .sleep-csv-alert {
+      background: #fffbeb;
+      border: 2px solid #f59e0b;
+      border-radius: 12px;
+      padding: 11px 13px;
+      margin: 10px 0 12px;
+      color: #78350f;
+      font-size: 0.86rem;
+      line-height: 1.5;
+      text-align: left;
     }
     .room-focus-bar {
       display: flex;
@@ -1007,6 +1252,618 @@
       .stat-chip { padding: 4px 9px; font-size: 0.8rem; }
     }
 
+
+    /* =========================================================================
+       PHASE 2: Projection Controls (Wake Lock / Fullscreen / BGM / Ticker / Podium)
+       ========================================================================= */
+    .proj-toolbar-actions {
+      display: flex;
+      gap: 7px;
+      flex-wrap: wrap;
+      align-items: center;
+      position: relative;
+    }
+    .wl-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 5px 10px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 800;
+      border: 1px solid var(--border);
+      background: #f5f2ea;
+      color: var(--muted);
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s, color 0.15s;
+      white-space: nowrap;
+      line-height: 1.2;
+      min-height: 32px;
+    }
+    .wl-pill:hover { border-color: var(--pine); }
+    .wl-pill .wl-dot {
+      width: 7px; height: 7px; border-radius: 50%; background: #94a3b8; flex-shrink: 0;
+    }
+    .wl-pill.is-active {
+      background: #e5f5ec; color: #166534; border-color: #86efac;
+    }
+    .wl-pill.is-active .wl-dot {
+      background: #16a34a;
+      box-shadow: 0 0 0 3px rgba(22, 163, 74, 0.22);
+    }
+    .wl-pill.is-unsupported {
+      background: #fef3c7; color: #92400e; border-color: #fcd34d;
+    }
+    .wl-pill.is-unsupported .wl-dot { background: #d97706; }
+
+    .btn.is-on {
+      background: var(--pine);
+      color: #fff;
+      border-color: var(--pine);
+    }
+    .btn.is-ducked {
+      background: #d97706;
+      color: #fff;
+      border-color: #b45309;
+    }
+    .btn.is-muted {
+      background: #fee2e2;
+      color: #991b1b;
+      border-color: #fca5a5;
+    }
+
+    /* Music Floating Popover */
+    .music-control-wrap {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+    }
+    .music-popover {
+      position: absolute;
+      top: calc(100% + 8px);
+      right: 0;
+      width: 300px;
+      max-width: calc(100vw - 24px);
+      background: #fffdf8;
+      border: 1.5px solid var(--pine);
+      border-radius: 14px;
+      padding: 13px 14px;
+      box-shadow: 0 14px 36px rgba(15, 29, 22, 0.22);
+      z-index: 90;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      color: var(--ink);
+    }
+    .music-pop-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.92rem;
+      color: var(--pine-dark);
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 7px;
+    }
+    .music-close-btn {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      cursor: pointer;
+      font-size: 1rem;
+      padding: 2px 6px;
+      border-radius: 6px;
+      line-height: 1;
+    }
+    .music-close-btn:hover { background: #efeae0; color: var(--ink); }
+    .music-pop-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .music-range {
+      width: 100%;
+      accent-color: var(--pine);
+      cursor: pointer;
+      height: 6px;
+    }
+    .music-kbd {
+      display: inline-block;
+      padding: 0 5px;
+      font-size: 0.68rem;
+      font-weight: 800;
+      border-radius: 4px;
+      border: 1px solid rgba(0, 0, 0, 0.2);
+      background: rgba(255, 255, 255, 0.72);
+      color: var(--ink);
+      line-height: 1.4;
+      vertical-align: middle;
+    }
+    .btn.is-on .music-kbd, .btn.is-ducked .music-kbd {
+      background: rgba(255,255,255,0.22);
+      border-color: rgba(255,255,255,0.45);
+      color: #fff;
+    }
+    .music-check-label {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 0.8rem;
+      font-weight: 700;
+      color: var(--pine-dark);
+      cursor: pointer;
+      user-select: none;
+    }
+    .music-check-label input { width: 16px; height: 16px; accent-color: var(--pine); cursor: pointer; }
+    @media (max-width: 560px) {
+      .music-popover {
+        position: fixed;
+        top: auto;
+        bottom: 14px;
+        left: 12px;
+        right: 12px;
+        width: auto;
+        max-width: none;
+      }
+    }
+
+    /* Live Broadcast Ticker */
+    .live-ticker {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 9px 14px;
+      margin-bottom: 12px;
+      border-radius: 12px;
+      background: linear-gradient(90deg, #162620 0%, #1e352b 100%);
+      color: #f8fafc;
+      border: 1px solid #2f4d40;
+      box-shadow: 0 6px 18px rgba(0,0,0,0.14);
+      font-size: 0.88rem;
+      overflow: hidden;
+    }
+    .live-ticker.flash { animation: tickerFlash 0.85s ease; }
+    @keyframes tickerFlash {
+      0% { box-shadow: 0 0 0 0 rgba(250,204,21,0.72), 0 6px 18px rgba(0,0,0,0.14); border-color: #facc15; }
+      100% { box-shadow: 0 0 0 0 rgba(250,204,21,0), 0 6px 18px rgba(0,0,0,0.14); border-color: #2f4d40; }
+    }
+    .ticker-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 0.74rem;
+      font-weight: 900;
+      white-space: nowrap;
+      flex-shrink: 0;
+      background: rgba(250,204,21,0.2);
+      color: #fde047;
+      border: 1px solid rgba(250,204,21,0.45);
+    }
+    .ticker-badge.is-match { background: rgba(249,115,22,0.26); color: #fed7aa; border-color: rgba(251,146,60,0.65); }
+    .ticker-badge.is-tie { background: rgba(239,68,68,0.28); color: #fecaca; border-color: rgba(248,113,113,0.65); }
+    .ticker-badge.is-finish { background: rgba(52,211,153,0.24); color: #a7f3d0; border-color: rgba(110,231,183,0.55); }
+    .ticker-badge.is-lead { background: rgba(234,179,8,0.28); color: #fef08a; border-color: rgba(250,204,21,0.75); }
+    .ticker-text {
+      flex: 1;
+      font-weight: 700;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .ticker-time {
+      font-size: 0.74rem;
+      color: #94a3b8;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    /* Rank Delta & Live Status Chips */
+    .live-pos-wrap {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      line-height: 1.1;
+    }
+    .rank-delta {
+      font-size: 0.63rem;
+      font-weight: 900;
+      letter-spacing: 0.2px;
+      margin-top: 1px;
+      white-space: nowrap;
+    }
+    .rank-delta.up { color: #6ee7b7; }
+    .rank-delta.down { color: #fca5a5; }
+    .rank-delta.new { color: #93c5fd; }
+
+    .live-status-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+      padding: 1px 6px;
+      margin-left: 6px;
+      border-radius: 999px;
+      font-size: 0.68rem;
+      font-weight: 900;
+      vertical-align: middle;
+      white-space: nowrap;
+    }
+    .live-status-chip.is-match {
+      background: rgba(245,158,11,0.26);
+      color: #fde68a;
+      border: 1px solid rgba(251,191,36,0.6);
+      animation: liveBlink 1.3s ease-in-out infinite;
+    }
+    .live-status-chip.is-tie {
+      background: rgba(239,68,68,0.28);
+      color: #fecaca;
+      border: 1px solid rgba(248,113,113,0.6);
+    }
+    .live-status-chip.is-done {
+      background: rgba(52,211,153,0.2);
+      color: #a7f3d0;
+      border: 1px solid rgba(110,231,183,0.45);
+    }
+    .live-mini-tile.is-tiebreak {
+      border-left-color: #dc2626;
+      box-shadow: 0 0 0 2px rgba(220,38,38,0.2), var(--shadow);
+    }
+    .mini-match-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      margin-top: 4px;
+      padding: 2px 7px;
+      border-radius: 999px;
+      font-size: 0.7rem;
+      font-weight: 800;
+      background: #fef3c7;
+      color: #92400e;
+      border: 1px solid #fcd34d;
+    }
+
+    /* Championship Podium Stage */
+    .podium-panel {
+      background: radial-gradient(circle at 50% 0%, rgba(250,204,21,0.16) 0%, rgba(19,28,24,0.98) 58%), linear-gradient(135deg, #101915 0%, #1c2a24 100%);
+      color: #f8fafc;
+      border-radius: 18px;
+      border: 1px solid rgba(250,204,21,0.38);
+      padding: 16px 18px 20px;
+      margin-bottom: 14px;
+      box-shadow: 0 14px 36px rgba(0,0,0,0.28);
+      animation: podiumRise 0.35s ease;
+    }
+    @keyframes podiumRise {
+      from { opacity: 0; transform: translateY(10px) scale(0.99); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    .podium-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+    .podium-head h3 {
+      margin: 0;
+      font-size: 1.24rem;
+      color: #fef08a;
+      letter-spacing: 0.4px;
+    }
+    .podium-stage {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 14px;
+      align-items: end;
+      max-width: 940px;
+      margin: 0 auto;
+      padding-top: 8px;
+    }
+    .podium-slot {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+    }
+    .podium-slot.place-2 { order: 1; }
+    .podium-slot.place-1 { order: 2; }
+    .podium-slot.place-3 { order: 3; }
+    .podium-medal {
+      font-size: 1.9rem;
+      line-height: 1.1;
+      margin-bottom: 4px;
+    }
+    .podium-slot.place-1 .podium-medal { font-size: 2.35rem; }
+    .podium-card {
+      width: 100%;
+      border-radius: 14px 14px 8px 8px;
+      padding: 12px 10px;
+      margin-bottom: 6px;
+      background: rgba(255,255,255,0.08);
+      border: 1px solid rgba(255,255,255,0.18);
+      backdrop-filter: blur(2px);
+    }
+    .podium-slot.place-1 .podium-card {
+      background: rgba(234,179,8,0.18);
+      border-color: rgba(250,204,21,0.58);
+      box-shadow: 0 8px 24px rgba(234,179,8,0.18);
+    }
+    .podium-slot.place-2 .podium-card {
+      background: rgba(203,213,225,0.15);
+      border-color: rgba(203,213,225,0.45);
+    }
+    .podium-slot.place-3 .podium-card {
+      background: rgba(217,119,6,0.16);
+      border-color: rgba(245,158,11,0.42);
+    }
+    .podium-winner-name {
+      font-weight: 900;
+      font-size: 1.02rem;
+      color: #fff;
+      word-break: break-word;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+    .podium-slot.place-1 .podium-winner-name { font-size: 1.16rem; color: #fef9c3; }
+    .podium-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; background: #64748b; }
+    .podium-dot.sq-1 { background: var(--sq1); }
+    .podium-dot.sq-2 { background: var(--sq2); }
+    .podium-dot.sq-3 { background: var(--sq3); }
+    .podium-dot.sq-4 { background: var(--sq4); }
+    .podium-winner-score {
+      font-size: 1.55rem;
+      font-weight: 900;
+      color: #fde047;
+      margin: 4px 0 2px;
+      font-variant-numeric: tabular-nums;
+    }
+    .podium-slot.place-1 .podium-winner-score { font-size: 1.85rem; }
+    .podium-winner-meta {
+      font-size: 0.78rem;
+      color: #cbd5e1;
+      font-weight: 600;
+    }
+    .podium-pedestal {
+      width: 100%;
+      border-radius: 8px 8px 4px 4px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 900;
+      font-size: 1.45rem;
+      letter-spacing: 0.5px;
+      color: #111827;
+      font-variant-numeric: tabular-nums;
+    }
+    .podium-slot.place-1 .podium-pedestal {
+      height: 82px;
+      background: linear-gradient(180deg, #fde047 0%, #ca8a04 100%);
+    }
+    .podium-slot.place-2 .podium-pedestal {
+      height: 58px;
+      background: linear-gradient(180deg, #e2e8f0 0%, #94a3b8 100%);
+    }
+    .podium-slot.place-3 .podium-pedestal {
+      height: 40px;
+      background: linear-gradient(180deg, #fdba74 0%, #b45309 100%);
+    }
+    .podium-empty {
+      grid-column: 1 / -1;
+      color: #cbd5e1;
+      font-size: 0.9rem;
+      padding: 18px 0;
+    }
+    @media (max-width: 680px) {
+      .podium-stage { grid-template-columns: 1fr; gap: 10px; }
+      .podium-slot.place-1 { order: 1; }
+      .podium-slot.place-2 { order: 2; }
+      .podium-slot.place-3 { order: 3; }
+      .podium-slot .podium-pedestal { height: 28px !important; font-size: 1rem; }
+    }
+
+    /* =========================================================================
+       [PHASE 3] 多人競賽專屬：兩段式確認、錯題正確區間高亮、精度徽章、回饋微互動
+       （僅套用於 #view-play，不影響離線自主練習）
+       ========================================================================= */
+    .precision-pill.year { background: #f1f5f9; color: #475569; }
+    .precision-pill.exact-mode {
+      background: #dcfce7;
+      color: #166534;
+      border: 1.5px solid #4ade80;
+      padding: 3px 9px;
+      font-size: 0.76rem;
+      font-weight: 900;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+    .tl-card-precision-row {
+      display: flex;
+      justify-content: center;
+      margin-top: -2px;
+    }
+
+    /* 兩段式插卡：虛線預覽卡 */
+    .slot-preview-card {
+      flex: 0 0 220px;
+      max-width: 240px;
+      min-height: 162px;
+      border: 3px dashed #d97706;
+      border-radius: 12px;
+      background: linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%);
+      padding: 10px 11px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 6px;
+      scroll-snap-align: center;
+      box-shadow: 0 0 0 4px rgba(217, 119, 6, 0.16);
+    }
+    .slot-preview-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 4px;
+      flex-wrap: wrap;
+    }
+    .slot-preview-q {
+      font-size: 0.78rem;
+      font-weight: 900;
+      color: #92400e;
+      background: #fde68a;
+      padding: 2px 8px;
+      border-radius: 999px;
+    }
+    .slot-preview-title {
+      font-weight: 900;
+      font-size: 0.96rem;
+      color: var(--pine-dark);
+      line-height: 1.32;
+      display: -webkit-box;
+      -webkit-line-clamp: 3;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+    .slot-preview-actions {
+      display: flex;
+      gap: 6px;
+    }
+    .btn-slot-confirm {
+      flex: 0 0 auto;
+      min-height: 36px;
+      border: none;
+      border-radius: 8px;
+      padding: 7px 12px;
+      background: #16a34a;
+      color: #fff;
+      font-weight: 900;
+      font-size: 0.84rem;
+      white-space: nowrap;
+      cursor: pointer;
+    }
+    .slot-preview-actions .btn-slot-confirm {
+      flex: 1;
+      padding: 7px 8px;
+    }
+    .btn-slot-confirm:hover:not(:disabled) { background: #15803d; }
+    .btn-slot-confirm:disabled { opacity: 0.6; cursor: not-allowed; }
+    .btn-slot-cancel {
+      min-height: 36px;
+      border: 1.5px solid #d97706;
+      border-radius: 8px;
+      padding: 7px 10px;
+      background: #fff;
+      color: #92400e;
+      font-weight: 800;
+      font-size: 0.82rem;
+      white-space: nowrap;
+      cursor: pointer;
+    }
+    .btn-slot-cancel:hover:not(:disabled) { background: #fef3c7; }
+    .btn-slot-cancel:disabled { opacity: 0.6; cursor: not-allowed; }
+    .slot-btn.slot-dim { opacity: 0.68; }
+    .confirm-preview-bar {
+      margin-top: 8px;
+      padding-top: 8px;
+      border-top: 1.5px dashed #d97706;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .confirm-preview-actions {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+
+    /* 錯題「正確區間」高亮標記（約 2 秒自動消退） */
+    .correct-gap-marker {
+      flex: 0 0 156px;
+      min-height: 162px;
+      border: 3px dashed #ea580c;
+      border-radius: 12px;
+      background: linear-gradient(180deg, #fff7ed 0%, #ffedd5 100%);
+      color: #9a3412;
+      padding: 10px 8px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      gap: 5px;
+      scroll-snap-align: center;
+      animation: gapMarkerPulse 0.65s ease-in-out infinite alternate;
+    }
+    .correct-gap-marker .cg-badge {
+      background: #ea580c;
+      color: #fff;
+      font-size: 0.72rem;
+      font-weight: 900;
+      padding: 2px 8px;
+      border-radius: 999px;
+    }
+    .correct-gap-marker .cg-date {
+      font-size: 0.9rem;
+      font-weight: 900;
+      color: #7c2d12;
+      line-height: 1.25;
+    }
+    .correct-gap-marker .cg-title {
+      font-size: 0.76rem;
+      font-weight: 700;
+      color: #9a3412;
+      line-height: 1.25;
+    }
+    .tl-card.gap-neighbor-highlight {
+      border-color: #ea580c;
+      box-shadow: 0 0 0 3px rgba(234, 88, 12, 0.25);
+    }
+    @keyframes gapMarkerPulse {
+      from { transform: scale(0.985); box-shadow: 0 0 0 3px rgba(234, 88, 12, 0.18); }
+      to { transform: scale(1.02); box-shadow: 0 0 0 6px rgba(234, 88, 12, 0.34); }
+    }
+
+    /* 答對微放大綠光 / 答錯左右晃動 */
+    .tl-card.fx-correct-pop,
+    .feedback-box.fx-correct-pop {
+      position: relative;
+      z-index: 2;
+      animation: cardCorrectPop 0.65s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+      box-shadow: 0 0 0 4px rgba(31, 122, 74, 0.30), 0 8px 20px rgba(31, 122, 74, 0.24);
+    }
+    @keyframes cardCorrectPop {
+      0%   { transform: scale(0.97); }
+      45%  { transform: scale(1.038); }
+      100% { transform: scale(1.0); }
+    }
+    .fx-wrong-shake {
+      animation: cardWrongShake 0.46s ease-in-out;
+    }
+    @keyframes cardWrongShake {
+      0%, 100% { transform: translateX(0); }
+      15% { transform: translateX(-8px); }
+      32% { transform: translateX(8px); }
+      50% { transform: translateX(-6px); }
+      68% { transform: translateX(6px); }
+      84% { transform: translateX(-3px); }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .correct-gap-marker,
+      .tl-card.fx-correct-pop,
+      .feedback-box.fx-correct-pop,
+      .fx-wrong-shake {
+        animation: none !important;
+      }
+    }
+
   </style>
 </head>
 <body>
@@ -1065,6 +1922,46 @@
             <button type="button" class="btn btn-amber btn-sm" id="btn-home-teacher-qr">📱 教師接手 QR</button>
             <button type="button" class="btn btn-outline btn-sm" id="btn-home-export-csv">📥 匯出全部成績 CSV</button>
             <button type="button" class="btn btn-outline btn-sm hidden" id="btn-home-toggle-qr" title="開賽後可手動展開 QR 碼供遲到學生補掃">📲 展開 QR 桌卡</button>
+            <button type="button" class="wl-pill" id="home-wakelock-pill" title="點擊重新申請螢幕防休眠常亮"><span class="wl-dot"></span><span id="home-wakelock-text">常亮待啟</span></button>
+            <button type="button" class="btn btn-outline btn-sm" id="btn-home-fullscreen" title="切換全螢幕（快捷鍵 F）">⛶ 全螢幕</button>
+            <div class="music-control-wrap" id="home-music-wrap">
+              <button type="button" class="btn btn-outline btn-sm" id="btn-home-music" aria-expanded="false" aria-controls="home-music-popover" title="投影背景輕音樂與賽況音效">🎵 音樂</button>
+              <div id="home-music-popover" class="music-popover hidden" role="dialog" aria-label="投影背景音樂控制">
+                <div class="music-pop-head">
+                  <strong>🎵 投影背景音樂</strong>
+                  <button type="button" class="music-close-btn" id="btn-music-close" aria-label="關閉音樂面板">✕</button>
+                </div>
+                <div class="music-pop-row" style="gap:6px">
+                  <button type="button" class="btn btn-primary btn-sm" id="btn-music-toggle" style="flex:1">▶ 播放</button>
+                  <button type="button" class="btn btn-outline btn-sm" id="btn-music-duck" title="播報時壓低音量至 20%（快捷鍵 D）">🎙 壓低 <span class="music-kbd">D</span></button>
+                  <button type="button" class="btn btn-outline btn-sm" id="btn-music-mute" title="靜音／恢復（快捷鍵 M）">🔇 <span class="music-kbd">M</span></button>
+                </div>
+                <div class="music-pop-row" style="flex-direction:column;align-items:stretch;gap:4px">
+                  <div style="display:flex;justify-content:space-between;font-size:0.8rem;color:var(--muted)">
+                    <span>音量（對數曲線）</span>
+                    <strong id="music-volume-label" style="color:var(--pine-dark)">28%</strong>
+                  </div>
+                  <input type="range" id="music-volume-slider" class="music-range" min="0" max="100" step="1" value="28" aria-label="背景音樂音量" />
+                </div>
+                <div class="music-pop-row" style="flex-direction:column;align-items:stretch;gap:5px">
+                  <span style="font-size:0.78rem;color:var(--muted);font-weight:700">背景氣氛（僅投影主畫面）</span>
+                  <div style="display:flex;gap:6px">
+                    <button type="button" class="preset-chip active" id="btn-music-mood-chill" data-music-mood="chill" style="flex:1;text-align:center">🍃 輕鬆思考</button>
+                    <button type="button" class="preset-chip" id="btn-music-mood-race" data-music-mood="race" style="flex:1;text-align:center">⚡ 輕快節奏</button>
+                  </div>
+                </div>
+                <div class="music-pop-row" style="border-top:1px solid var(--border);padding-top:8px;margin-top:2px">
+                  <label class="music-check-label">
+                    <input type="checkbox" id="music-sfx-toggle" checked />
+                    <span>賽況輕音效（超車／聽牌／加賽／完賽）</span>
+                  </label>
+                </div>
+                <div class="tiny" style="color:var(--muted);line-height:1.38">
+                  💡 快捷鍵：<span class="music-kbd">F</span> 全螢幕｜<span class="music-kbd">D</span> 壓低｜<span class="music-kbd">M</span> 靜音。離開投影畫面或休眠自動淡出。
+                </div>
+              </div>
+            </div>
+            <button type="button" class="btn btn-amber btn-sm hidden" id="btn-home-podium" title="開啟／收合簡易頒獎台">🏆 頒獎台</button>
             <button type="button" class="btn btn-subtle btn-sm" id="btn-home-lock">🔒 鎖定</button>
           </div>
         </div>
@@ -1084,6 +1981,29 @@
         <div id="home-tables-wrap">
           <div id="home-tables" class="grid-4"></div>
         </div>
+      </div>
+
+      <!-- Phase 2: Live Broadcast Ticker -->
+      <div id="home-live-ticker" class="live-ticker hidden" role="status" aria-live="polite">
+        <span id="home-ticker-badge" class="ticker-badge">📡 戰況快訊</span>
+        <span id="home-ticker-text" class="ticker-text">競賽進行中，各桌即時戰況同步播報中…</span>
+        <span id="home-ticker-time" class="ticker-time"></span>
+      </div>
+
+      <!-- Phase 2: Stepped Championship Podium Stage -->
+      <div id="home-podium-wrap" class="podium-panel hidden">
+        <div class="podium-head">
+          <div>
+            <h3>🏆 本場榮耀頒獎台</h3>
+            <p id="home-podium-subtitle" class="tiny" style="color:#cbd5e1;margin:2px 0 0">即時結算前 3 名</p>
+          </div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">
+            <button type="button" class="preset-chip active" id="btn-podium-mode-players" data-podium-mode="players">全場 Top 3</button>
+            <button type="button" class="preset-chip" id="btn-podium-mode-squads" data-podium-mode="squads">小隊 Top 3</button>
+            <button type="button" class="btn btn-subtle btn-sm" id="btn-podium-close" style="background:rgba(255,255,255,0.14);color:#fff;border-color:rgba(255,255,255,0.28)">✕ 收合</button>
+          </div>
+        </div>
+        <div id="home-podium-stage" class="podium-stage"></div>
       </div>
 
       <!-- Wide 3-Column Live Broadcast Dashboard (Left: 4 Rooms | Center: Squads | Right: Top 16) -->
@@ -1219,12 +2139,15 @@
         </div>
 
         <div class="card" style="padding:12px 14px;margin-bottom:10px">
-          <div class="timeline-axis-hint">
+          <div class="timeline-axis-hint" style="flex-wrap:wrap">
             <span>⬅️ 較早（起點）</span>
-            <span style="font-size:0.9rem">共用時間線（點任一張已放置卡牌可看詳解）</span>
+            <span style="display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:center">
+              <span style="font-size:0.9rem">共用時間線（點任一張已放置卡牌可看詳解）</span>
+              <span id="play-precision-mode-badge" class="precision-pill exact-mode hidden">📅 進階：比到月份／日期</span>
+            </span>
             <span>較晚 ➡️</span>
           </div>
-          <div class="timeline-shell">
+          <div class="timeline-shell" id="play-timeline-shell">
             <div id="play-timeline" class="timeline-wrap"></div>
           </div>
         </div>
@@ -1247,7 +2170,7 @@
             </div>
           </div>
           <div id="play-hand" class="hand-grid"></div>
-          <p class="tiny" id="play-hand-tip" style="margin:8px 0 0">輪到你時：先點一張下方手牌選取，再點上方時間線的虛線位置放置（放錯棄牌補抽 1 張）。</p>
+          <p class="tiny" id="play-hand-tip" style="margin:8px 0 0">輪到你時：先點一張下方手牌 → 再點上方時間線虛線位置預覽 → 按「✅ 確定放這裡」送出（放錯棄牌補抽 1 張）。</p>
         </div>
       </div>
 
@@ -1284,44 +2207,35 @@
       </div>
     </section>
 
-    <!-- TEACHER DASHBOARD (Mobile-Friendly Console) -->
+    <!-- TEACHER DASHBOARD (Mobile-Friendly Console V2.1) -->
     <section id="view-teacher" class="hidden">
-      <div class="card">
-        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px">
-          <div>
-            <h2 style="margin:0">🧑‍🏫 教師總控台</h2>
-            <div class="tiny">手機控場專用｜管理 T1～T4 設定、開局與遙控投影 QR</div>
-          </div>
+      <!-- Single-Line Sticky Top Action Bar -->
+      <div class="teacher-top-bar">
+        <div class="teacher-top-meta">
+          <div class="teacher-top-title">🧑‍🏫 教師總控台</div>
+          <div class="teacher-top-sub" id="teacher-start-all-desc">載入四桌狀態中…</div>
         </div>
-
-        <div class="console-sleep-bar" style="margin-top:12px;margin-bottom:0">
-          <div style="font-size:0.84rem;color:#7f1d1d">
-            <strong>🛑 下課一鍵結束：</strong>將 T1～T4 設為已結束，並讓學生端與投影端自動斷線省流量。
-          </div>
-          <button type="button" class="btn btn-danger btn-sm" id="btn-sleep-all-rooms">🛑 一鍵結束所有遊戲（休眠省流量）</button>
-        </div>
-
-        <div id="teacher-wake-bar" class="console-wake-bar hidden">
-          <div style="font-size:0.84rem;color:#065f46">
-            <strong>☀️ 喚醒新課程：</strong>目前有桌次已結束，喚醒後學生即可掃碼入桌。
-          </div>
-          <div style="display:flex;gap:6px;flex-wrap:wrap">
-            <button type="button" class="btn btn-primary btn-sm" id="btn-teacher-wake-fresh">☀️ 喚醒並清空名單</button>
-            <button type="button" class="btn btn-outline btn-sm" id="btn-teacher-wake-keep">☀️ 僅喚醒待機</button>
-          </div>
-        </div>
-
+        <button type="button" class="btn btn-primary btn-sm" id="btn-start-all-rooms" disabled style="flex-shrink:0">🚀 一鍵開賽</button>
       </div>
 
+      <!-- Compact Sleeping Shortcut Notice (Only visible when rooms are ended) -->
+      <div id="teacher-sleep-notice" class="teacher-sleep-notice hidden">
+        <span id="teacher-sleep-notice-text">🌙 有桌次處於休眠狀態</span>
+        <button type="button" class="btn btn-outline btn-sm" id="btn-jump-system-wake" style="min-height:32px;padding:4px 10px">前往喚醒 →</button>
+      </div>
+
+      <!-- TAB 1: 🎛️ 控場（首屏聚焦單桌／全部＋即時回合急救） -->
       <div id="t-tab-rooms">
         <div id="t-room-focus-bar" class="room-focus-bar"></div>
+        <div id="t-rooms-grid" class="grid-2"></div>
+      </div>
 
-        <details id="t-batch-details" class="batch-details">
-          <summary>
-            <span>⚡ 一鍵套用四桌設定（點此展開／收合）</span>
-            <span class="batch-chevron">▼</span>
-          </summary>
-          <div class="batch-details-body" id="t-batch-config-card">
+      <!-- TAB 2: ⚡ 批次（一鍵套用四桌設定） -->
+      <div id="t-tab-batch" class="hidden">
+        <div class="card">
+          <h3 style="margin:0 0 4px">⚡ 一鍵套用四桌設定</h3>
+          <div class="tiny" style="margin-bottom:10px">點選任一選項將立即同步寫入 T1～T4 桌次設定</div>
+          <div id="t-batch-config-card">
             <div class="batch-cfg-row">
               <span class="batch-cfg-label">📚 題庫預設</span>
               <button type="button" class="preset-chip" data-batch-preset="all" onclick="applyAllRoomsPreset('all')">全選（87張）</button>
@@ -1359,11 +2273,15 @@
               <button type="button" class="preset-chip" data-batch-precision="exact" onclick="applyAllRoomsConfig({precisionMode:'exact'},'進階版（比對月日）')">進階版（比對月日）</button>
             </div>
           </div>
-        </details>
+        </div>
 
-        <div id="t-rooms-grid" class="grid-2"></div>
+        <div class="card">
+          <h3 style="margin:0 0 8px">📋 目前四桌設定總覽</h3>
+          <div class="tbl-scroll" id="t-batch-overview"></div>
+        </div>
       </div>
 
+      <!-- TAB 3: 📚 牌庫（87 張牌庫預覽與防爆雷掃描） -->
       <div id="t-tab-cards" class="hidden">
         <div class="card">
           <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:6px">
@@ -1378,10 +2296,38 @@
         </div>
       </div>
 
-      <!-- Fixed Bottom Navigation Dock for Mobile Teacher Console -->
+      <!-- TAB 4: 🛠️ 系統（喚醒新課程、下課休眠省流量與連線狀態） -->
+      <div id="t-tab-system" class="hidden">
+        <div class="card">
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px">
+            <h3 style="margin:0">📡 四桌狀態與連線校準</h3>
+            <span class="pill" id="t-sys-clock-pill">⏱ 時間校準中…</span>
+          </div>
+          <div id="t-sys-rooms-grid" class="sys-room-grid"></div>
+        </div>
+
+        <div class="card" style="background:#ecfdf5;border:1.5px solid #6ee7b7">
+          <h3 style="margin:0 0 4px;color:#065f46">☀️ 喚醒新課程</h3>
+          <p class="tiny" id="t-sys-wake-desc" style="margin:0 0 10px;color:#047857">將 T1～T4 設為「等待加入」狀態，開放下一班學生掃碼入桌。</p>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <button type="button" class="btn btn-primary btn-sm" id="btn-teacher-wake-fresh">☀️ 喚醒並清空名單</button>
+            <button type="button" class="btn btn-outline btn-sm" id="btn-teacher-wake-keep">☀️ 僅喚醒待機（保留名單）</button>
+          </div>
+        </div>
+
+        <div class="card" style="background:#fef2f2;border:1.5px solid #fca5a5">
+          <h3 style="margin:0 0 4px;color:#991b1b">🛑 下課一鍵結束（休眠省流量）</h3>
+          <p class="tiny" style="margin:0 0 10px;color:#7f1d1d">將 T1～T4 設為已結束，學生端與投影大螢幕會自動中斷資料庫連線。建議休眠前先在投影端匯出 CSV 成績。</p>
+          <button type="button" class="btn btn-danger btn-sm" id="btn-sleep-all-rooms">🛑 一鍵結束所有遊戲（休眠省流量）</button>
+        </div>
+      </div>
+
+      <!-- Fixed Bottom 4-Tab Navigation Dock for Mobile Teacher Console -->
       <nav class="teacher-dock" aria-label="教師總控台分頁">
-        <button type="button" class="dock-btn active" data-tab="rooms">🎛️ 四桌管理</button>
-        <button type="button" class="dock-btn" data-tab="cards">📚 牌庫預覽（87 張）</button>
+        <button type="button" class="dock-btn active" data-tab="rooms"><span class="dock-ico">🎛️</span><span>控場</span></button>
+        <button type="button" class="dock-btn" data-tab="batch"><span class="dock-ico">⚡</span><span>批次</span></button>
+        <button type="button" class="dock-btn" data-tab="cards"><span class="dock-ico">📚</span><span>牌庫</span></button>
+        <button type="button" class="dock-btn" data-tab="system"><span class="dock-ico">🛠️</span><span>系統</span></button>
       </nav>
     </section>
   </main>
@@ -1526,6 +2472,26 @@
       </div>
     </div>
   </div>
+
+  <!-- CUSTOM SLEEP CONFIRMATION MODAL (With CSV Export Reminder) -->
+  <div id="sleep-confirm-modal" class="modal-backdrop hidden" aria-modal="true" role="dialog">
+    <div class="modal" style="max-width:480px">
+      <h2 style="margin:0 0 6px;color:#991b1b">🛑 確認下課休眠四桌？</h2>
+      <p class="tiny" style="margin:0 0 10px">執行後 T1～T4 將寫入 <strong>ended</strong> 狀態，所有學生手機與投影大螢幕會自動斷線省流量。</p>
+      <div id="sleep-modal-rooms-status" style="margin-bottom:10px"></div>
+      <div class="sleep-csv-alert">
+        <strong>📥 休眠前請確認已保存成績！</strong><br>
+        請先確認已在教室投影大螢幕點擊<strong>「📥 匯出全部成績 CSV」</strong>下載本堂紀錄，避免斷線後忘記保存分數。
+      </div>
+      <div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap">
+        <button type="button" class="btn btn-subtle btn-sm" id="btn-sleep-modal-cancel">先取消</button>
+        <button type="button" class="btn btn-danger btn-sm" id="btn-sleep-modal-confirm">🛑 確認已備份，立即休眠</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- FLOATING TOAST FEEDBACK -->
+  <div id="app-toast" class="app-toast" role="status" aria-live="polite"></div>
 
   <script>
     // =========================================================================
@@ -1722,13 +2688,75 @@
       return true;
     }
 
+    // [PHASE 3] 共用正確插槽計算（供文字提示與多人競賽錯題高亮同步使用，避免判定漂移）
+    function findCorrectGapIndex(sortedIds, newId, precisionMode = "year") {
+      const card = CARD_MAP[newId];
+      if (!card || !sortedIds.length) return sortedIds.length;
+      const idx = sortedIds.findIndex(id => compareCardDate(CARD_MAP[id], card, precisionMode) > 0);
+      return idx === -1 ? sortedIds.length : idx;
+    }
+
+    // 無爆雷精度徽章（不露出任何年／月／日數值）
+    function getPrecisionBadgeMeta(card) {
+      if (!card) return { cls: "year", label: "只比年份", icon: "📆" };
+      if (card.datePrecision === "exact") return { cls: "exact", label: "比到日期", icon: "📅" };
+      if (card.datePrecision === "month") return { cls: "month", label: "比到月份", icon: "🗓️" };
+      if (card.datePrecision === "disputed") return { cls: "disputed", label: "寬鬆比年", icon: "⚖️" };
+      return { cls: "year", label: "只比年份", icon: "📆" };
+    }
+
+    function renderPrecisionBadgeHtml(card, isExactMode) {
+      if (!isExactMode || !card) return "";
+      const meta = getPrecisionBadgeMeta(card);
+      return `<span class="precision-pill ${meta.cls}">${meta.icon} ${meta.label}</span>`;
+    }
+
+    function describeSlotNeighbors(sortedIds, slotIdx) {
+      if (!sortedIds.length) return "目前時間線尚無卡牌";
+      if (slotIdx <= 0) {
+        const first = CARD_MAP[sortedIds[0]];
+        return `最左側（早於「${first?.title || "第一張"}」）`;
+      }
+      if (slotIdx >= sortedIds.length) {
+        const last = CARD_MAP[sortedIds[sortedIds.length - 1]];
+        return `最右側（晚於「${last?.title || "最後一張"}」）`;
+      }
+      const left = CARD_MAP[sortedIds[slotIdx - 1]];
+      const right = CARD_MAP[sortedIds[slotIdx]];
+      return `「${left?.title || ""}」與「${right?.title || ""}」之間`;
+    }
+
+    function playAnswerFeedbackSound(ok, enabled = false) {
+      if (!enabled) return;
+      try {
+        if (!ensureAudioCtx()) return;
+        const now = audioCtx.currentTime;
+        const seq = ok ? [523.25, 659.25, 783.99] : [240, 196];
+        seq.forEach((freq, idx) => {
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = ok ? "triangle" : "sawtooth";
+          const t0 = now + idx * (ok ? 0.08 : 0.11);
+          const dur = ok ? 0.18 : 0.16;
+          osc.frequency.setValueAtTime(freq, t0);
+          gain.gain.setValueAtTime(0.001, t0);
+          gain.gain.exponentialRampToValueAtTime(ok ? 0.14 : 0.07, t0 + 0.02);
+          gain.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start(t0);
+          osc.stop(t0 + dur + 0.03);
+        });
+      } catch {}
+    }
+
     // 回傳年代差距提示（例：「你放的位置偏早，與正確年份差距約 12 年」）
     function correctGapHint(sortedIds, newId, insertIdx = null, precisionMode = "year") {
       const card = CARD_MAP[newId];
-      if (!card) return "";
-      const idx = sortedIds.findIndex(id => compareCardDate(CARD_MAP[id], card, precisionMode) > 0);
+      if (!card || !sortedIds.length) return "";
+      const idx = findCorrectGapIndex(sortedIds, newId, precisionMode);
       let posDesc = "";
-      if (idx === -1) {
+      if (idx >= sortedIds.length) {
         const last = CARD_MAP[sortedIds[sortedIds.length - 1]];
         posDesc = `應放在「${last.title}（${last.dateLabel}）」之後`;
       } else if (idx === 0) {
@@ -1877,16 +2905,29 @@
       return `${getBaseUrl()}?view=teacher`;
     }
 
-    // 輪到提示音效與震動（需使用者先開啟聲音開關以符合行動瀏覽器自動播放政策）
+    // 共用 Web Audio Context（同時支援學生輪到提示音、投影背景輕音樂與賽況輕音效）
     let audioCtx = null;
+    function ensureAudioCtx() {
+      try {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return null;
+        if (!audioCtx) audioCtx = new AC();
+        if (audioCtx.state === "suspended") {
+          const p = audioCtx.resume();
+          if (p && typeof p.catch === "function") p.catch(() => {});
+        }
+        return audioCtx;
+      } catch {
+        return null;
+      }
+    }
+
+    // 輪到提示音效與震動（需使用者先開啟聲音開關以符合行動瀏覽器自動播放政策）
     function playTurnAlertSound(enabled = false) {
       if (!enabled) return;
       try {
         if (navigator.vibrate) navigator.vibrate([120, 60, 120]);
-        const AC = window.AudioContext || window.webkitAudioContext;
-        if (!AC) return;
-        if (!audioCtx) audioCtx = new AC();
-        if (audioCtx.state === "suspended") audioCtx.resume();
+        if (!ensureAudioCtx()) return;
         const now = audioCtx.currentTime;
         [587.33, 880].forEach((freq, idx) => {
           const osc = audioCtx.createOscillator();
@@ -1902,6 +2943,631 @@
           osc.stop(now + idx * 0.12 + 0.25);
         });
       } catch {}
+    }
+
+    // =========================================================================
+    // [PHASE 2] 投影端升級引擎：Wake Lock / Fullscreen / BGM / 賽況音效 / 快訊 / 頒獎台
+    // （全數為純本機瀏覽器 API 與前端運算，零額外 Firebase 流量）
+    // =========================================================================
+    const BGM_PREFS_KEY = "scout_timeline_bgm_prefs_v2";
+    const WAKE_LOCK_VIEWS = new Set(["home", "teacher", "play"]);
+
+    function loadBgmPrefs() {
+      const def = { volume: 28, mood: "chill", sfxEnabled: true };
+      try {
+        const raw = JSON.parse(localStorage.getItem(BGM_PREFS_KEY) || "null");
+        if (!raw || typeof raw !== "object") return def;
+        const vol = Number.isFinite(Number(raw.volume)) ? Math.max(0, Math.min(100, Math.round(Number(raw.volume)))) : 28;
+        const mood = raw.mood === "race" ? "race" : "chill";
+        const sfxEnabled = typeof raw.sfxEnabled === "boolean" ? raw.sfxEnabled : true;
+        return { volume: vol, mood, sfxEnabled };
+      } catch {
+        return def;
+      }
+    }
+    const _initBgmPrefs = loadBgmPrefs();
+
+    const phase2 = {
+      homeRenderTimer: null,
+      wakeLockSentinel: null,
+      wakeLockStatus: (typeof navigator !== "undefined" && "wakeLock" in navigator) ? "idle" : "unsupported",
+      wakeLockBusy: false,
+      homePodiumOpen: false,
+      homePodiumMode: "players",
+      homePodiumDismissedKey: "",
+      homeSessionInitialized: false,
+      homePrevRanks: {},
+      homeLastDeltas: {},       // { [key]: { delta, isNew, at } }
+      homePrevLeaderKey: "",
+      homePrevRoomStatuses: {},
+      homeMatchPointSeen: new Set(),
+      homeTiebreakSeen: new Set(),
+      homeFinishedSeen: new Set(),
+      homeTicker: { badge: "📡 戰況快訊", kind: "info", text: "競賽進行中，各桌即時戰況同步播報中…", time: "" },
+      homeTickerFlashAt: 0,
+      bgm: {
+        playing: false,
+        muted: false,
+        ducked: false,
+        volume: _initBgmPrefs.volume,
+        mood: _initBgmPrefs.mood,
+        sfxEnabled: _initBgmPrefs.sfxEnabled,
+        popoverOpen: false,
+        timerId: null,
+        fadeStopTimer: null,
+        step: 0,
+        musicBus: null,
+        sfxBus: null,
+        noiseBuffer: null
+      }
+    };
+
+    function saveBgmPrefs() {
+      try {
+        localStorage.setItem(BGM_PREFS_KEY, JSON.stringify({
+          volume: phase2.bgm.volume,
+          mood: phase2.bgm.mood,
+          sfxEnabled: phase2.bgm.sfxEnabled
+        }));
+      } catch {}
+    }
+
+    function cancelScheduledHomeRender() {
+      if (phase2.homeRenderTimer) {
+        clearTimeout(phase2.homeRenderTimer);
+        phase2.homeRenderTimer = null;
+      }
+    }
+
+    function scheduleHomeRender(delay = 150) {
+      cancelScheduledHomeRender();
+      phase2.homeRenderTimer = setTimeout(() => {
+        phase2.homeRenderTimer = null;
+        if (state.currentView === "home" && !state.sleeping) {
+          renderHomeView();
+        }
+      }, delay);
+    }
+
+    // --- 1. Screen Wake Lock API ---
+    function updateWakeLockUi() {
+      const pill = $("home-wakelock-pill");
+      const txt = $("home-wakelock-text");
+      if (!pill || !txt) return;
+      pill.classList.remove("is-active", "is-unsupported");
+      if (phase2.wakeLockStatus === "active") {
+        pill.classList.add("is-active");
+        txt.textContent = "☀️ 常亮中";
+        pill.title = "螢幕防休眠常亮已啟用（點擊可重新整理狀態）";
+      } else if (phase2.wakeLockStatus === "unsupported") {
+        pill.classList.add("is-unsupported");
+        txt.textContent = "⚠️ 不支援常亮";
+        pill.title = "此瀏覽器不支援 Wake Lock API，請於裝置系統設定延長螢幕休眠時間";
+      } else if (phase2.wakeLockStatus === "error") {
+        txt.textContent = "💤 點擊啟用常亮";
+        pill.title = "瀏覽器暫未授權防休眠（可能需先點擊畫面），點此重試";
+      } else {
+        txt.textContent = "💤 常亮待啟";
+        pill.title = "點擊申請螢幕防休眠常亮";
+      }
+    }
+
+    async function ensureWakeLock() {
+      if (state.sleeping || !WAKE_LOCK_VIEWS.has(state.currentView)) {
+        await releaseWakeLock();
+        return;
+      }
+      if (typeof document === "undefined" || document.visibilityState !== "visible") return;
+      if (typeof navigator === "undefined" || !("wakeLock" in navigator)) {
+        phase2.wakeLockStatus = "unsupported";
+        updateWakeLockUi();
+        return;
+      }
+      if (phase2.wakeLockSentinel && !phase2.wakeLockSentinel.released) {
+        phase2.wakeLockStatus = "active";
+        updateWakeLockUi();
+        return;
+      }
+      if (phase2.wakeLockBusy) return;
+      phase2.wakeLockBusy = true;
+      try {
+        const sentinel = await navigator.wakeLock.request("screen");
+        if (state.sleeping || !WAKE_LOCK_VIEWS.has(state.currentView)) {
+          try { await sentinel.release(); } catch {}
+          phase2.wakeLockSentinel = null;
+          phase2.wakeLockStatus = "idle";
+        } else {
+          phase2.wakeLockSentinel = sentinel;
+          phase2.wakeLockStatus = "active";
+          sentinel.addEventListener("release", () => {
+            if (phase2.wakeLockSentinel === sentinel) {
+              phase2.wakeLockSentinel = null;
+              if (phase2.wakeLockStatus !== "unsupported") phase2.wakeLockStatus = "idle";
+              updateWakeLockUi();
+            }
+          });
+        }
+      } catch {
+        phase2.wakeLockStatus = "error";
+      } finally {
+        phase2.wakeLockBusy = false;
+        updateWakeLockUi();
+      }
+    }
+
+    async function releaseWakeLock() {
+      const s = phase2.wakeLockSentinel;
+      phase2.wakeLockSentinel = null;
+      if (s && !s.released) {
+        try { await s.release(); } catch {}
+      }
+      if (phase2.wakeLockStatus !== "unsupported") phase2.wakeLockStatus = "idle";
+      updateWakeLockUi();
+    }
+
+    // --- 2. Fullscreen API ---
+    function isFullscreenSupported() {
+      const el = document.documentElement;
+      return !!(document.fullscreenEnabled || document.webkitFullscreenEnabled || el.requestFullscreen || el.webkitRequestFullscreen);
+    }
+
+    function isFullscreenActive() {
+      return !!(document.fullscreenElement || document.webkitFullscreenElement);
+    }
+
+    function updateFullscreenUi() {
+      const btn = $("btn-home-fullscreen");
+      if (!btn) return;
+      const supported = isFullscreenSupported();
+      btn.classList.toggle("hidden", !supported);
+      if (!supported) return;
+      const active = isFullscreenActive();
+      btn.classList.toggle("is-on", active);
+      btn.textContent = active ? "🗗 退出全螢幕" : "⛶ 全螢幕";
+      btn.title = active ? "退出全螢幕（快捷鍵 F 或 Esc）" : "切換全螢幕（快捷鍵 F）";
+    }
+
+    async function toggleFullscreen() {
+      if (!isFullscreenSupported()) return;
+      ensureAudioCtx();
+      ensureWakeLock();
+      try {
+        if (isFullscreenActive()) {
+          if (document.exitFullscreen) await document.exitFullscreen();
+          else if (document.webkitExitFullscreen) document.webkitExitFullscreen();
+        } else {
+          const el = document.documentElement;
+          if (el.requestFullscreen) await el.requestFullscreen();
+          else if (el.webkitRequestFullscreen) el.webkitRequestFullscreen();
+        }
+      } catch {
+        showToast("無法切換全螢幕（請確認瀏覽器權限）", "warn");
+      } finally {
+        updateFullscreenUi();
+      }
+    }
+
+    // --- 3. Web Audio Synthesized Background Music (Projector-Only) ---
+    function sliderToGain(pct) {
+      const clamped = Math.max(0, Math.min(100, Number(pct) || 0));
+      if (clamped <= 0) return 0;
+      return Math.pow(clamped / 100, 1.8) * 0.9;
+    }
+
+    function ensureBgmBuses() {
+      const ctx = ensureAudioCtx();
+      if (!ctx) return null;
+      if (!phase2.bgm.musicBus) {
+        phase2.bgm.musicBus = ctx.createGain();
+        phase2.bgm.musicBus.gain.setValueAtTime(0.0001, ctx.currentTime);
+        phase2.bgm.musicBus.connect(ctx.destination);
+      }
+      if (!phase2.bgm.sfxBus) {
+        phase2.bgm.sfxBus = ctx.createGain();
+        phase2.bgm.sfxBus.gain.setValueAtTime(0.35, ctx.currentTime);
+        phase2.bgm.sfxBus.connect(ctx.destination);
+      }
+      if (!phase2.bgm.noiseBuffer) {
+        const len = Math.max(1, Math.floor(ctx.sampleRate * 0.08));
+        const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+        const data = buf.getChannelData(0);
+        for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
+        phase2.bgm.noiseBuffer = buf;
+      }
+      return ctx;
+    }
+
+    function applyBgmGain(immediate = false) {
+      const ctx = audioCtx;
+      if (!ctx || !phase2.bgm.musicBus) return;
+      const now = ctx.currentTime;
+      const base = sliderToGain(phase2.bgm.volume);
+      const target = (!phase2.bgm.playing || phase2.bgm.muted)
+        ? 0.0001
+        : Math.max(0.0001, base * (phase2.bgm.ducked ? 0.2 : 1));
+      const g = phase2.bgm.musicBus.gain;
+      g.cancelScheduledValues(now);
+      if (immediate) g.setValueAtTime(target, now);
+      else g.setTargetAtTime(target, now, 0.1);
+      if (phase2.bgm.sfxBus) {
+        const sfxTarget = (phase2.bgm.muted || !phase2.bgm.sfxEnabled)
+          ? 0.0001
+          : Math.max(0.08, base * (phase2.bgm.ducked ? 0.45 : 0.95));
+        phase2.bgm.sfxBus.gain.cancelScheduledValues(now);
+        phase2.bgm.sfxBus.gain.setTargetAtTime(sfxTarget, now, 0.08);
+      }
+    }
+
+    function scheduleSoftNote(ctx, dest, freq, startAt, dur, peak, type = "triangle", filterFreq = 1100) {
+      try {
+        const osc = ctx.createOscillator();
+        const filter = ctx.createBiquadFilter();
+        const env = ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, startAt);
+        filter.type = "lowpass";
+        filter.frequency.setValueAtTime(filterFreq, startAt);
+        env.gain.setValueAtTime(0.0001, startAt);
+        env.gain.linearRampToValueAtTime(peak, startAt + Math.min(0.06, dur * 0.22));
+        env.gain.exponentialRampToValueAtTime(0.0001, startAt + dur);
+        osc.connect(filter);
+        filter.connect(env);
+        env.connect(dest);
+        osc.start(startAt);
+        osc.stop(startAt + dur + 0.03);
+      } catch {}
+    }
+
+    function scheduleSoftKick(ctx, dest, startAt, peak = 0.26) {
+      try {
+        const osc = ctx.createOscillator();
+        const env = ctx.createGain();
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(128, startAt);
+        osc.frequency.exponentialRampToValueAtTime(48, startAt + 0.11);
+        env.gain.setValueAtTime(0.0001, startAt);
+        env.gain.linearRampToValueAtTime(peak, startAt + 0.008);
+        env.gain.exponentialRampToValueAtTime(0.0001, startAt + 0.16);
+        osc.connect(env);
+        env.connect(dest);
+        osc.start(startAt);
+        osc.stop(startAt + 0.18);
+      } catch {}
+    }
+
+    function scheduleSoftHat(ctx, dest, startAt, peak = 0.045) {
+      if (!phase2.bgm.noiseBuffer) return;
+      try {
+        const srcNode = ctx.createBufferSource();
+        srcNode.buffer = phase2.bgm.noiseBuffer;
+        const bp = ctx.createBiquadFilter();
+        bp.type = "bandpass";
+        bp.frequency.setValueAtTime(6200, startAt);
+        bp.Q.setValueAtTime(1.6, startAt);
+        const env = ctx.createGain();
+        env.gain.setValueAtTime(peak, startAt);
+        env.gain.exponentialRampToValueAtTime(0.0001, startAt + 0.045);
+        srcNode.connect(bp);
+        bp.connect(env);
+        env.connect(dest);
+        srcNode.start(startAt);
+        srcNode.stop(startAt + 0.055);
+      } catch {}
+    }
+
+    const BGM_CHILL_CHORDS = [
+      [174.61, 220.00, 261.63, 329.63], // Fmaj7
+      [164.81, 196.00, 246.94, 293.66], // Em7
+      [146.83, 174.61, 220.00, 261.63], // Dm7
+      [130.81, 196.00, 246.94, 329.63]  // Cmaj7
+    ];
+    const BGM_CHILL_ARP = [
+      [523.25, 0, 440.00, 0, 392.00, 0, 440.00, 0],
+      [493.88, 0, 392.00, 0, 329.63, 0, 392.00, 0],
+      [440.00, 0, 349.23, 0, 329.63, 0, 392.00, 0],
+      [392.00, 0, 329.63, 0, 293.66, 0, 329.63, 0]
+    ];
+    const BGM_RACE_CHORDS = [
+      { bass: 130.81, arp: [523.25, 659.25, 783.99, 659.25, 523.25, 783.99, 659.25, 587.33] }, // C
+      { bass: 196.00, arp: [392.00, 493.88, 587.33, 493.88, 392.00, 587.33, 493.88, 440.00] }, // G
+      { bass: 110.00, arp: [440.00, 523.25, 659.25, 523.25, 440.00, 659.25, 523.25, 493.88] }, // Am
+      { bass: 174.61, arp: [349.23, 440.00, 523.25, 440.00, 349.23, 523.25, 587.33, 523.25] }  // F
+    ];
+
+    function tickBgmStep() {
+      if (!phase2.bgm.playing || state.currentView !== "home" || state.sleeping) return;
+      const ctx = audioCtx;
+      const dest = phase2.bgm.musicBus;
+      if (!ctx || !dest || ctx.state !== "running") return;
+      const now = ctx.currentTime + 0.02;
+      const s = phase2.bgm.step;
+      const bar = Math.floor(s / 8) % 4;
+      const beat = s % 8;
+
+      if (phase2.bgm.mood === "chill") {
+        if (beat === 0) {
+          const chord = BGM_CHILL_CHORDS[bar];
+          chord.forEach((f, idx) => {
+            scheduleSoftNote(ctx, dest, f, now + idx * 0.03, 3.05, idx === 0 ? 0.14 : 0.095, idx === 0 ? "sine" : "triangle", 820);
+          });
+        }
+        const arpF = BGM_CHILL_ARP[bar][beat];
+        if (arpF > 0) {
+          scheduleSoftNote(ctx, dest, arpF, now, 0.95, 0.075, "sine", 1450);
+        }
+      } else {
+        const entry = BGM_RACE_CHORDS[bar];
+        if (beat === 0 || beat === 4) {
+          scheduleSoftKick(ctx, dest, now, beat === 0 ? 0.24 : 0.18);
+          scheduleSoftNote(ctx, dest, entry.bass, now, 0.42, 0.22, "triangle", 420);
+        } else if (beat === 2 || beat === 6) {
+          scheduleSoftNote(ctx, dest, entry.bass * 1.5, now, 0.26, 0.11, "sine", 560);
+        }
+        if (beat % 2 === 1) {
+          scheduleSoftHat(ctx, dest, now, 0.042);
+        }
+        const mf = entry.arp[beat];
+        if (mf > 0) {
+          scheduleSoftNote(ctx, dest, mf, now, 0.23, 0.088, "triangle", 1700);
+        }
+      }
+      phase2.bgm.step = (s + 1) % 32;
+    }
+
+    function restartBgmScheduler() {
+      if (phase2.bgm.timerId) {
+        clearInterval(phase2.bgm.timerId);
+        phase2.bgm.timerId = null;
+      }
+      if (!phase2.bgm.playing) return;
+      const stepMs = phase2.bgm.mood === "race" ? 258 : 395;
+      tickBgmStep();
+      phase2.bgm.timerId = setInterval(tickBgmStep, stepMs);
+    }
+
+    function updateBgmUi() {
+      const b = phase2.bgm;
+      const btn = $("btn-home-music");
+      if (btn) {
+        btn.classList.remove("is-on", "is-ducked", "is-muted");
+        if (b.playing && b.muted) {
+          btn.classList.add("is-muted");
+          btn.textContent = "🔇 靜音中";
+        } else if (b.playing && b.ducked) {
+          btn.classList.add("is-ducked");
+          btn.textContent = "🎙 壓低中";
+        } else if (b.playing) {
+          btn.classList.add("is-on");
+          btn.textContent = b.mood === "race" ? "🎵 輕快中" : "🎵 思考中";
+        } else {
+          btn.textContent = "🎵 音樂";
+        }
+        btn.setAttribute("aria-expanded", b.popoverOpen ? "true" : "false");
+      }
+      $("home-music-popover")?.classList.toggle("hidden", !b.popoverOpen);
+      const toggleBtn = $("btn-music-toggle");
+      if (toggleBtn) {
+        toggleBtn.textContent = b.playing ? "⏸ 暫停" : "▶ 播放";
+        toggleBtn.classList.toggle("btn-primary", !b.playing);
+        toggleBtn.classList.toggle("btn-outline", b.playing);
+      }
+      const duckBtn = $("btn-music-duck");
+      if (duckBtn) duckBtn.classList.toggle("is-ducked", b.ducked);
+      const muteBtn = $("btn-music-mute");
+      if (muteBtn) muteBtn.classList.toggle("is-muted", b.muted);
+      const volSlider = $("music-volume-slider");
+      if (volSlider && Number(volSlider.value) !== b.volume) volSlider.value = String(b.volume);
+      const volLabel = $("music-volume-label");
+      if (volLabel) volLabel.textContent = `${b.volume}%`;
+      $("btn-music-mood-chill")?.classList.toggle("active", b.mood === "chill");
+      $("btn-music-mood-race")?.classList.toggle("active", b.mood === "race");
+      const sfxChk = $("music-sfx-toggle");
+      if (sfxChk) sfxChk.checked = !!b.sfxEnabled;
+    }
+
+    function startBgm() {
+      if (state.currentView !== "home" || state.sleeping) return;
+      const ctx = ensureBgmBuses();
+      if (!ctx) {
+        showToast("此瀏覽器不支援背景音樂合成", "warn");
+        return;
+      }
+      if (phase2.bgm.fadeStopTimer) {
+        clearTimeout(phase2.bgm.fadeStopTimer);
+        phase2.bgm.fadeStopTimer = null;
+      }
+      phase2.bgm.playing = true;
+      phase2.bgm.step = 0;
+      applyBgmGain(false);
+      restartBgmScheduler();
+      ensureWakeLock();
+      updateBgmUi();
+    }
+
+    function stopBgm(fade = true) {
+      if (phase2.bgm.timerId) {
+        clearInterval(phase2.bgm.timerId);
+        phase2.bgm.timerId = null;
+      }
+      if (phase2.bgm.fadeStopTimer) {
+        clearTimeout(phase2.bgm.fadeStopTimer);
+        phase2.bgm.fadeStopTimer = null;
+      }
+      const wasPlaying = phase2.bgm.playing;
+      phase2.bgm.playing = false;
+      if (audioCtx && phase2.bgm.musicBus) {
+        const now = audioCtx.currentTime;
+        const g = phase2.bgm.musicBus.gain;
+        g.cancelScheduledValues(now);
+        if (fade && wasPlaying) {
+          g.setTargetAtTime(0.0001, now, 0.14);
+          phase2.bgm.fadeStopTimer = setTimeout(() => {
+            phase2.bgm.fadeStopTimer = null;
+            if (!phase2.bgm.playing && audioCtx && phase2.bgm.musicBus) {
+              phase2.bgm.musicBus.gain.setValueAtTime(0.0001, audioCtx.currentTime);
+            }
+          }, 600);
+        } else {
+          g.setValueAtTime(0.0001, now);
+        }
+      }
+      updateBgmUi();
+    }
+
+    function toggleBgmPlay() {
+      if (phase2.bgm.playing) stopBgm(true);
+      else startBgm();
+    }
+
+    function toggleBgmMute() {
+      phase2.bgm.muted = !phase2.bgm.muted;
+      applyBgmGain(false);
+      updateBgmUi();
+      showToast(phase2.bgm.muted ? "🔇 投影音效與音樂已靜音" : "🔊 已恢復投影音量", "ok", 1800);
+    }
+
+    function toggleBgmDuck() {
+      phase2.bgm.ducked = !phase2.bgm.ducked;
+      applyBgmGain(false);
+      updateBgmUi();
+      showToast(phase2.bgm.ducked ? "🎙 播報壓低：背景音樂降至 20%" : "🎵 已恢復背景音樂音量", "ok", 1800);
+    }
+
+    function setBgmVolume(pct) {
+      phase2.bgm.volume = Math.max(0, Math.min(100, Math.round(Number(pct) || 0)));
+      if (phase2.bgm.volume > 0 && phase2.bgm.muted) phase2.bgm.muted = false;
+      saveBgmPrefs();
+      applyBgmGain(false);
+      updateBgmUi();
+    }
+
+    function setBgmMood(mood) {
+      const next = mood === "race" ? "race" : "chill";
+      if (phase2.bgm.mood === next) return;
+      phase2.bgm.mood = next;
+      phase2.bgm.step = 0;
+      saveBgmPrefs();
+      if (phase2.bgm.playing) restartBgmScheduler();
+      updateBgmUi();
+    }
+
+    function closeBgmPopover() {
+      if (!phase2.bgm.popoverOpen) return;
+      phase2.bgm.popoverOpen = false;
+      updateBgmUi();
+    }
+
+    // --- 4. Live Match Event SFX (linked to projector BGM toggle) ---
+    function playLiveSfx(kind) {
+      if (state.currentView !== "home" || state.sleeping) return;
+      if (!phase2.bgm.playing || phase2.bgm.muted || !phase2.bgm.sfxEnabled) return;
+      const ctx = ensureBgmBuses();
+      const dest = phase2.bgm.sfxBus;
+      if (!ctx || !dest || ctx.state !== "running") return;
+      const now = ctx.currentTime + 0.01;
+      if (kind === "lead") {
+        [523.25, 659.25, 783.99].forEach((f, i) => scheduleSoftNote(ctx, dest, f, now + i * 0.075, 0.28, 0.22, "triangle", 2200));
+      } else if (kind === "match") {
+        [880, 1318.51].forEach((f, i) => scheduleSoftNote(ctx, dest, f, now + i * 0.09, 0.24, 0.19, "sine", 2800));
+      } else if (kind === "tiebreak") {
+        [293.66, 440, 587.33].forEach((f, i) => scheduleSoftNote(ctx, dest, f, now + i * 0.09, 0.36, 0.22, "triangle", 1600));
+      } else if (kind === "finish" || kind === "podium") {
+        [523.25, 659.25, 783.99, 987.77, 1046.5].forEach((f, i) => scheduleSoftNote(ctx, dest, f, now + i * 0.08, 0.42, 0.2, "triangle", 2600));
+      }
+    }
+
+    // --- 5. Live Ticker & Reset ---
+    function fmtTimeNow() {
+      const d = new Date();
+      const pad = n => String(n).padStart(2, "0");
+      return `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+    }
+
+    function pushHomeTicker(badge, text, kind = "info") {
+      phase2.homeTicker = { badge, kind, text, time: fmtTimeNow() };
+      phase2.homeTickerFlashAt = Date.now();
+    }
+
+    function renderHomeTicker() {
+      const wrap = $("home-live-ticker");
+      if (!wrap) return;
+      const bEl = $("home-ticker-badge");
+      const tEl = $("home-ticker-text");
+      const tmEl = $("home-ticker-time");
+      if (bEl) {
+        bEl.textContent = phase2.homeTicker.badge;
+        bEl.className = "ticker-badge" + (phase2.homeTicker.kind !== "info" ? ` is-${phase2.homeTicker.kind}` : "");
+      }
+      if (tEl) tEl.textContent = phase2.homeTicker.text;
+      if (tmEl) tmEl.textContent = phase2.homeTicker.time;
+      if (Date.now() - phase2.homeTickerFlashAt < 900) {
+        wrap.classList.remove("flash");
+        void wrap.offsetWidth;
+        wrap.classList.add("flash");
+      }
+    }
+
+    function resetHomeLiveTracking() {
+      phase2.homeSessionInitialized = false;
+      phase2.homePrevRanks = {};
+      phase2.homeLastDeltas = {};
+      phase2.homePrevLeaderKey = "";
+      phase2.homePrevRoomStatuses = {};
+      phase2.homeMatchPointSeen.clear();
+      phase2.homeTiebreakSeen.clear();
+      phase2.homeFinishedSeen.clear();
+      phase2.homePodiumOpen = false;
+      phase2.homePodiumDismissedKey = "";
+      phase2.homeTicker = { badge: "📡 戰況快訊", kind: "info", text: "競賽進行中，各桌即時戰況同步播報中…", time: "" };
+    }
+
+    function renderHomePodium(all, ranked) {
+      const wrap = $("home-podium-wrap");
+      const stage = $("home-podium-stage");
+      const sub = $("home-podium-subtitle");
+      if (!wrap || !stage) return;
+      $("btn-podium-mode-players")?.classList.toggle("active", phase2.homePodiumMode === "players");
+      $("btn-podium-mode-squads")?.classList.toggle("active", phase2.homePodiumMode === "squads");
+
+      let winners = [];
+      if (phase2.homePodiumMode === "squads") {
+        const rows = computeSquadStats(all, state.homeSquadSort).slice(0, 3);
+        if (sub) sub.textContent = `全場小隊排行（依${state.homeSquadSort === "sum" ? "小隊總分" : "平均分"}排序）`;
+        winners = rows.map((r, i) => ({
+          place: i + 1,
+          squad: r.squad,
+          name: SQUAD_NAMES[r.squad] || `第 ${r.squad} 隊`,
+          scoreText: `${state.homeSquadSort === "sum" ? r.sum : r.avg} 分`,
+          meta: `${r.count} 席｜總分 ${r.sum}｜均分 ${r.avg}｜正確率 ${r.acc}%`
+        }));
+      } else {
+        const top3 = ranked.slice(0, 3);
+        if (sub) sub.textContent = "全場個人／小隊桌綜合排行前 3 名";
+        winners = top3.map((p, i) => ({
+          place: i + 1,
+          squad: Number(p.squad) || 1,
+          name: formatPlayerLabel(p),
+          scoreText: `${Number(p.score) || 0} 分`,
+          meta: `${p.roomId}｜正確率 ${accuracyText(p)}${p.handLen === 0 ? "｜已清空" : `｜剩 ${p.handLen} 張`}`
+        }));
+      }
+
+      if (!winners.length) {
+        stage.innerHTML = `<div class="podium-empty">尚無參賽資料可顯示於頒獎台。</div>`;
+        return;
+      }
+      const medalMap = { 1: "👑", 2: "🥈", 3: "🥉" };
+      stage.innerHTML = winners.map(w => `
+        <div class="podium-slot place-${w.place}">
+          <div class="podium-medal">${medalMap[w.place] || "🏅"}</div>
+          <div class="podium-card">
+            <div class="podium-winner-name"><span class="podium-dot sq-${w.squad}"></span><span>${esc(w.name)}</span></div>
+            <div class="podium-winner-score">${esc(w.scoreText)}</div>
+            <div class="podium-winner-meta">${esc(w.meta)}</div>
+          </div>
+          <div class="podium-pedestal">#${w.place}</div>
+        </div>
+      `).join("");
     }
 
     function showBanner(msg, type = "") {
@@ -1927,10 +3593,15 @@
     // =========================================================================
     let db = null;
     const roomRefs = {};
+    let serverOffsetRef = null;
     let turnTimerInterval = null;
+    let teacherLiveTimerInterval = null;
+    let toastTimer = null;
     let qrModalContext = null; // { type: 'room', rid } | { type: 'teacher' }
     let detailModalCards = [];
     let detailModalIndex = 0;
+    let wrongHighlightTimer = null;
+    let answerFxTimer = null;
 
     const state = {
       teacherUnlocked: sessionStorage.getItem(UNLOCK_KEY) === "1",
@@ -1944,24 +3615,67 @@
       submitting: false,
       wasMyTurn: false,
       lastTurnKey: "",
+      lastAutoSkipKey: "",
       lastSeenStartedAt: 0,
       lastTimelineAddedId: null,
       showInlineBoard: false,
       homeForceShowQr: false,
       homeSquadSort: "avg",      // 'avg' | 'sum'
       inlineSquadSort: "avg",    // 'avg' | 'sum'
-      teacherTab: "rooms",
-      teacherRoomFilter: "all",  // 'all' | 'T1' | 'T2' | 'T3' | 'T4' 
+      teacherTab: "rooms",       // 'rooms' | 'batch' | 'cards' | 'system'
+      teacherRoomFilter: (typeof window !== "undefined" && window.innerWidth <= 768) ? "T1" : "all",
+      teacherSettingsOpen: { T1: false, T2: false, T3: false, T4: false },
       cardPreviewThemes: THEME_KEYS.slice(),
       soundEnabled: localStorage.getItem(SOUND_KEY) === "1",
       sleeping: false,
+      serverTimeOffset: 0,
+      serverOffsetReady: false,
       roomsHydrated: {},
       homeHydrationCaptured: false,
       homeSawActiveSession: false,
       homeBaselineEndedAt: 0,
       lastRemoteQrKey: "",
-      myWrongLog: {}             // { [rid]: [{ cardId, gapHint, at, isTimeout }] }
+      myWrongLog: {},            // { [rid]: [{ cardId, gapHint, at, isTimeout }] }
+      pendingSlotIdx: null,      // [PHASE 3] 多人競賽兩段式預覽插槽索引
+      shouldScrollPendingSlot: false,
+      shouldScrollWrongGap: false,
+      shouldScrollJustAdded: false,
+      wrongGapHighlight: null,   // { rid, cardId, cardTitle, cardDateLabel, expiresAt }
+      answerFx: null,            // { type: 'ok' | 'err', cardId, at }
+      playTimelineSig: ""
     };
+
+    function clearPlayPhase3Fx(clearPending = true) {
+      if (clearPending) state.pendingSlotIdx = null;
+      state.wrongGapHighlight = null;
+      state.answerFx = null;
+      state.shouldScrollPendingSlot = false;
+      state.shouldScrollWrongGap = false;
+      state.shouldScrollJustAdded = false;
+      if (wrongHighlightTimer) { clearTimeout(wrongHighlightTimer); wrongHighlightTimer = null; }
+      if (answerFxTimer) { clearTimeout(answerFxTimer); answerFxTimer = null; }
+      $("play-timeline-shell")?.classList.remove("fx-wrong-shake");
+      const fbEl = $("play-personal-feedback");
+      if (fbEl) fbEl.classList.remove("fx-correct-pop", "fx-wrong-shake");
+      document.querySelectorAll("#play-timeline .tl-card.fx-correct-pop").forEach(el => {
+        el.classList.remove("fx-correct-pop");
+      });
+    }
+
+    function serverNow() {
+      return Date.now() + (Number(state.serverTimeOffset) || 0);
+    }
+
+    function showToast(msg, type = "ok", duration = 2600) {
+      const el = $("app-toast");
+      if (!el || !msg) return;
+      el.textContent = msg;
+      el.className = "app-toast show" + (type && type !== "ok" ? " " + type : "");
+      if (toastTimer) clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        el.classList.remove("show");
+      }, duration);
+    }
 
     function loadLocalThemeFallback() {
       try { return JSON.parse(localStorage.getItem(FALLBACK_KEY) || "{}"); }
@@ -2003,6 +3717,10 @@
     }
 
     function detachAllRoomListeners() {
+      if (serverOffsetRef) {
+        try { serverOffsetRef.off(); } catch {}
+        serverOffsetRef = null;
+      }
       ROOM_IDS.forEach(rid => {
         if (roomRefs[rid]) {
           try { roomRefs[rid].off(); } catch {}
@@ -2018,15 +3736,79 @@
       }
     }
 
+    function stopTeacherLiveTimer() {
+      if (teacherLiveTimerInterval) {
+        clearInterval(teacherLiveTimerInterval);
+        teacherLiveTimerInterval = null;
+      }
+    }
+
+    function ensureTeacherLiveTimer() {
+      if (state.currentView !== "teacher" || state.teacherTab !== "rooms" || state.sleeping) {
+        stopTeacherLiveTimer();
+        return;
+      }
+      updateTeacherLiveTimers();
+      if (!teacherLiveTimerInterval) {
+        teacherLiveTimerInterval = setInterval(() => {
+          if (state.currentView !== "teacher" || state.teacherTab !== "rooms" || state.sleeping) {
+            stopTeacherLiveTimer();
+            return;
+          }
+          updateTeacherLiveTimers();
+        }, 1000);
+      }
+    }
+
+    function updateTeacherLiveTimers() {
+      document.querySelectorAll("[data-live-timer-room]").forEach(el => {
+        const rid = el.dataset.liveTimerRoom;
+        const room = getRoomData(rid);
+        if (room.status !== "playing") return;
+        const cfg = getRoomConfig(rid);
+        const g = room.game || {};
+        const startedAt = Number(g.turnStartedAt) || Number(g.startedAt) || serverNow();
+        const elapsedMs = Math.max(0, serverNow() - startedAt);
+        const elapsedSec = Math.floor(elapsedMs / 1000);
+        if (cfg.turnSeconds > 0) {
+          const remMs = cfg.turnSeconds * 1000 - elapsedMs;
+          if (remMs > 0) {
+            const remSec = Math.ceil(remMs / 1000);
+            el.textContent = `⏱ 剩 ${remSec}s`;
+            el.className = "live-timer-badge" + (remSec <= 5 ? " urgent" : (remSec <= 12 ? " warn" : ""));
+          } else {
+            const overSec = Math.floor(Math.abs(remMs) / 1000);
+            el.textContent = `⚠️ 已超時 +${overSec}s`;
+            el.className = "live-timer-badge urgent";
+          }
+        } else {
+          el.textContent = `⏱ 已思考 ${elapsedSec}s`;
+          el.className = "live-timer-badge" + (elapsedSec >= 60 ? " urgent" : (elapsedSec >= 35 ? " warn" : ""));
+        }
+      });
+    }
+
+    function closeSleepConfirmModal() {
+      $("sleep-confirm-modal")?.classList.add("hidden");
+    }
+
     function enterSleepMode(summaryHtml = "") {
       if (state.sleeping) return;
       const prevView = state.currentView;
       const isTeacherOrProjector = !!state.teacherUnlocked || prevView === "home" || prevView === "teacher";
       state.sleeping = true;
       stopTurnTimer();
+      stopTeacherLiveTimer();
+      cancelScheduledHomeRender();
+      closeBgmPopover();
+      stopBgm(true);
+      releaseWakeLock();
       document.body.classList.remove("is-my-turn", "proj-wide-mode");
+      clearPlayPhase3Fx(true);
+      state.playTimelineSig = "";
       closeCardDetailModal();
       closeReviewModal();
+      closeSleepConfirmModal();
       closeQrModal(false);
       closePractice(false);
       detachAllRoomListeners();
@@ -2076,6 +3858,16 @@
     function attachRoomListeners() {
       if (!db) return;
       detachAllRoomListeners();
+      try {
+        serverOffsetRef = db.ref(".info/serverTimeOffset");
+        serverOffsetRef.on("value", snap => {
+          state.serverTimeOffset = Number(snap.val()) || 0;
+          state.serverOffsetReady = true;
+          if (state.currentView === "teacher" && state.teacherTab === "system") {
+            renderTeacherSystemTab();
+          }
+        });
+      } catch {}
       ROOM_IDS.forEach(rid => {
         const ref = db.ref(`rooms/${rid}`);
         roomRefs[rid] = ref;
@@ -2175,7 +3967,7 @@
 
       // 3. 依目前畫面局部重繪
       if (state.currentView === "home") {
-        renderHomeView();
+        scheduleHomeRender(150);
         syncRemoteProjectedQr();
       }
       if (state.currentView === "join" && state.myRoomId === rid) renderJoinView(rid);
@@ -2194,10 +3986,25 @@
 
     function setActiveView(name) {
       state.currentView = name;
-      if (name !== "home") document.body.classList.remove("proj-wide-mode");
-      if (name !== "play") document.body.classList.remove("is-my-turn");
+      if (name !== "home") {
+        document.body.classList.remove("proj-wide-mode");
+        cancelScheduledHomeRender();
+        closeBgmPopover();
+        stopBgm(true);
+      } else {
+        updateFullscreenUi();
+        updateBgmUi();
+      }
+      if (name !== "play") {
+        document.body.classList.remove("is-my-turn");
+        clearPlayPhase3Fx(true);
+        state.playTimelineSig = "";
+      }
+      if (name !== "teacher") stopTeacherLiveTimer();
       showView(name);
       updateHeaderUi();
+      if (WAKE_LOCK_VIEWS.has(name) && !state.sleeping) ensureWakeLock();
+      else releaseWakeLock();
     }
 
     function unlockTeacher() {
@@ -2230,6 +4037,9 @@
       state.teacherUnlocked = false;
       sessionStorage.removeItem(UNLOCK_KEY);
       state.postUnlockView = "home";
+      cancelScheduledHomeRender();
+      closeBgmPopover();
+      stopBgm(true);
       closeQrModal(false);
       setActiveView("lock");
       setTimeout(() => $("lock-pwd-input")?.focus(), 50);
@@ -2242,11 +4052,10 @@
         return;
       }
       if (state.sleeping) initFirebase();
-      const validTab = tab === "cards" ? "cards" : "rooms";
+      const validTab = ["rooms", "batch", "cards", "system"].includes(tab) ? tab : "rooms";
       state.teacherTab = validTab;
       setActiveView("teacher");
       switchTeacherTab(validTab);
-      renderTeacherView();
     }
 
     // =========================================================================
@@ -2360,7 +4169,149 @@
         });
       }
 
-      if (!showLiveMode) return;
+      const podiumBtn = $("btn-home-podium");
+      if (podiumBtn) {
+        podiumBtn.classList.toggle("hidden", !showLiveMode);
+        podiumBtn.classList.toggle("is-on", showLiveMode && phase2.homePodiumOpen);
+        podiumBtn.textContent = phase2.homePodiumOpen ? "🙈 收合頒獎台" : "🏆 頒獎台";
+      }
+
+      if (!showLiveMode) {
+        $("home-live-ticker")?.classList.add("hidden");
+        $("home-podium-wrap")?.classList.add("hidden");
+        resetHomeLiveTracking();
+        return;
+      }
+
+      // Compute full ranking & detect live match events (leader change, match point, tiebreak, finish)
+      const rankedAll = all.slice().sort(compareByRanking);
+      const nowMs = Date.now();
+      const curRankMap = {};
+      rankedAll.forEach((p, idx) => { curRankMap[`${p.roomId}:${p.id}`] = idx + 1; });
+
+      // Build tiebreak & match-point sets per room
+      const tiebreakByRoom = {};
+      const matchCountByRoom = {};
+      ROOM_IDS.forEach(rid => {
+        const room = getRoomData(rid);
+        const g = room.game || {};
+        tiebreakByRoom[rid] = (room.status === "playing" && g.isTiebreak) ? new Set(toArr(g.turnOrder)) : new Set();
+        matchCountByRoom[rid] = 0;
+      });
+
+      const isPlayerMatchPoint = (p) => p.roomStatus === "playing" && p.handLen === 1 && !(Number(p.finishMs) > 0);
+      const isPlayerFinished = (p) => (Number(p.finishMs) > 0) || (p.roomStatus === "finished" && p.handLen === 0);
+
+      rankedAll.forEach(p => {
+        if (isPlayerMatchPoint(p)) matchCountByRoom[p.roomId] = (matchCountByRoom[p.roomId] || 0) + 1;
+      });
+
+      const topKey = rankedAll.length ? `${rankedAll[0].roomId}:${rankedAll[0].id}` : "";
+      if (!phase2.homeSessionInitialized) {
+        // First live snapshot seeds baselines without spamming chimes
+        phase2.homeSessionInitialized = true;
+        phase2.homePrevRanks = curRankMap;
+        phase2.homePrevLeaderKey = topKey;
+        ROOM_IDS.forEach(rid => {
+          const room = getRoomData(rid);
+          const g = room.game || {};
+          phase2.homePrevRoomStatuses[rid] = room.status || "waiting";
+          if (room.status === "playing" && g.isTiebreak) {
+            phase2.homeTiebreakSeen.add(`${rid}:${Number(g.startedAt) || 0}:${Number(g.roundNum) || 1}`);
+          }
+          if (room.status === "finished") {
+            phase2.homeFinishedSeen.add(`${rid}:${Number(g.endedAt) || Number(g.startedAt) || 0}`);
+          }
+        });
+        rankedAll.forEach(p => {
+          if (isPlayerMatchPoint(p)) {
+            const startedAt = Number(getRoomData(p.roomId).game?.startedAt) || 0;
+            phase2.homeMatchPointSeen.add(`${p.roomId}:${p.id}:${startedAt}`);
+          }
+        });
+        if (!anyPlaying && anyFinished && all.length > 0) {
+          pushHomeTicker("🏁 全場結算", `各桌競賽已結束，恭喜 ${shortPlayerLabel(rankedAll[0])} 暫居全場第 1！`, "finish");
+        } else if (rankedAll.length > 0) {
+          pushHomeTicker("📡 戰況直播", `目前領先：${formatPlayerLabel(rankedAll[0])}（${Number(rankedAll[0].score) || 0} 分）`, "info");
+        }
+      } else {
+        // Rank delta tracking (persist badge for 25 seconds so audience notices changes)
+        rankedAll.forEach(p => {
+          const k = `${p.roomId}:${p.id}`;
+          const curR = curRankMap[k];
+          const prevR = phase2.homePrevRanks[k];
+          if (prevR == null) {
+            phase2.homeLastDeltas[k] = { delta: 0, isNew: true, at: nowMs };
+          } else if (prevR !== curR) {
+            phase2.homeLastDeltas[k] = { delta: prevR - curR, isNew: false, at: nowMs };
+          }
+        });
+        phase2.homePrevRanks = curRankMap;
+
+        // 1. Tiebreak trigger
+        let eventPlayed = false;
+        ROOM_IDS.forEach(rid => {
+          const room = getRoomData(rid);
+          const g = room.game || {};
+          const st = room.status || "waiting";
+          const tbKey = `${rid}:${Number(g.startedAt) || 0}:${Number(g.roundNum) || 1}`;
+          if (st === "playing" && g.isTiebreak && !phase2.homeTiebreakSeen.has(tbKey)) {
+            phase2.homeTiebreakSeen.add(tbKey);
+            pushHomeTicker("🔥 平手加賽", `${rid} 進入平手單挑加賽（R${g.roundNum || 1}）！`, "tie");
+            if (!eventPlayed) { playLiveSfx("tiebreak"); eventPlayed = true; }
+          }
+          const finKey = `${rid}:${Number(g.endedAt) || Number(g.startedAt) || 0}`;
+          if (st === "finished" && phase2.homePrevRoomStatuses[rid] !== "finished" && !phase2.homeFinishedSeen.has(finKey)) {
+            phase2.homeFinishedSeen.add(finKey);
+            pushHomeTicker("🏁 本桌完賽", `${rid} 已完成結算！最終排行更新中`, "finish");
+            if (!eventPlayed) { playLiveSfx("finish"); eventPlayed = true; }
+          }
+          phase2.homePrevRoomStatuses[rid] = st;
+        });
+
+        // 2. Match point (1 card left)
+        rankedAll.forEach(p => {
+          if (isPlayerMatchPoint(p)) {
+            const startedAt = Number(getRoomData(p.roomId).game?.startedAt) || 0;
+            const mpKey = `${p.roomId}:${p.id}:${startedAt}`;
+            if (!phase2.homeMatchPointSeen.has(mpKey)) {
+              phase2.homeMatchPointSeen.add(mpKey);
+              pushHomeTicker("🎯 聽牌警報", `${p.roomId} ${shortPlayerLabel(p)} 只剩最後 1 張手牌！`, "match");
+              if (!eventPlayed) { playLiveSfx("match"); eventPlayed = true; }
+            }
+          }
+        });
+
+        // 3. Lead change
+        if (topKey && topKey !== phase2.homePrevLeaderKey && rankedAll.length >= 2 && (Number(rankedAll[0].score) || 0) > 0) {
+          pushHomeTicker("🚀 超車登頂", `${formatPlayerLabel(rankedAll[0])} 升上全場第 1（${Number(rankedAll[0].score) || 0} 分）！`, "lead");
+          if (!eventPlayed) { playLiveSfx("lead"); eventPlayed = true; }
+        }
+        phase2.homePrevLeaderKey = topKey;
+      }
+
+      // Auto-open Podium once when all rooms are settled (unless teacher manually dismissed this session)
+      const allSettled = !anyPlaying && anyFinished && all.length > 0;
+      const settledKey = allSettled
+        ? ROOM_IDS.map(id => `${id}:${getRoomData(id).status}:${getRoomData(id).game?.endedAt || getRoomData(id).game?.startedAt || 0}`).join("|")
+        : "";
+      if (allSettled && !phase2.homePodiumOpen && settledKey && settledKey !== phase2.homePodiumDismissedKey) {
+        phase2.homePodiumOpen = true;
+        playLiveSfx("podium");
+      }
+      // Refresh podium button label after auto-open check
+      if (podiumBtn) {
+        podiumBtn.classList.toggle("is-on", phase2.homePodiumOpen);
+        podiumBtn.textContent = phase2.homePodiumOpen ? "🙈 收合頒獎台" : "🏆 頒獎台";
+      }
+
+      $("home-live-ticker")?.classList.remove("hidden");
+      renderHomeTicker();
+      const podiumWrap = $("home-podium-wrap");
+      if (podiumWrap) {
+        podiumWrap.classList.toggle("hidden", !phase2.homePodiumOpen);
+        if (phase2.homePodiumOpen) renderHomePodium(all, rankedAll);
+      }
 
       // Left Column: Four-Table Live Status Stack
       const strip = $("home-live-room-strip");
@@ -2379,7 +4330,7 @@
             : (st === "finished" ? "🏆 已結算" : (st === "ended" ? "已結束" : "等待中"));
           const pillCls = st === "playing" ? "ok" : (st === "finished" ? "indigo" : (st === "ended" ? "err" : "amber"));
           return `
-            <div class="live-mini-tile is-${st}">
+            <div class="live-mini-tile is-${st}${st === "playing" && g.isTiebreak ? " is-tiebreak" : ""}">
               <div class="mt-top">
                 <strong>${rid}｜${esc(cfg.mode === "team" ? "小隊賽" : "個人賽")}</strong>
                 <span class="pill ${pillCls}">${stText}</span>
@@ -2389,6 +4340,7 @@
               <div class="tiny" style="color:var(--pine-dark);font-weight:800;margin-top:3px">
                 ${st === "playing" && curP ? `▶ 輪到：${esc(shortPlayerLabel(curP))}` : (st === "finished" ? "✅ 本桌已完成" : (st === "ended" ? "🛑 已結束休眠" : "⏳ 尚未開賽"))}
               </div>
+              ${matchCountByRoom[rid] > 0 ? `<div class="mini-match-badge">🎯 ${matchCountByRoom[rid]} ${cfg.mode === "team" ? "隊" : "人"}聽牌中</div>` : ""}
             </div>`;
         }).join("");
       }
@@ -2440,17 +4392,31 @@
       const pWrap = $("home-live-player-list");
       const pHead = $("home-live-player-heading");
       if (pWrap) {
-        const ranked = all.slice().sort(compareByRanking).slice(0, 16);
+        const ranked = rankedAll.slice(0, 16);
         if (pHead) pHead.textContent = `🏆 全場即時榜（Top ${ranked.length}）`;
-        pWrap.innerHTML = ranked.length ? ranked.map((p, i) => `
+        pWrap.innerHTML = ranked.length ? ranked.map((p, i) => {
+          const pKey = `${p.roomId}:${p.id}`;
+          const dInfo = phase2.homeLastDeltas[pKey];
+          let deltaHtml = "";
+          if (dInfo && (nowMs - dInfo.at) < 25000) {
+            if (dInfo.isNew) deltaHtml = `<span class="rank-delta new">NEW</span>`;
+            else if (dInfo.delta > 0) deltaHtml = `<span class="rank-delta up">▲+${dInfo.delta}</span>`;
+            else if (dInfo.delta < 0) deltaHtml = `<span class="rank-delta down">▼${dInfo.delta}</span>`;
+          }
+          let statusChip = "";
+          if (isPlayerMatchPoint(p)) statusChip = `<span class="live-status-chip is-match">🎯 聽牌</span>`;
+          else if (p.roomStatus === "playing" && tiebreakByRoom[p.roomId]?.has(p.id)) statusChip = `<span class="live-status-chip is-tie">🔥 加賽中</span>`;
+          else if (isPlayerFinished(p)) statusChip = `<span class="live-status-chip is-done">🏁 已完賽</span>`;
+          return `
             <div class="live-row ${i < 3 ? `podium-${i + 1}` : ""}">
-              <div class="live-pos">${i + 1}</div>
+              <div class="live-pos-wrap"><div class="live-pos">${i + 1}</div>${deltaHtml}</div>
               <div class="live-stripe sq-${Number(p.squad) || 1}"></div>
-              <div class="live-name">${esc(formatPlayerLabel(p))}<span class="live-sub">${p.roomId}</span></div>
+              <div class="live-name">${esc(formatPlayerLabel(p))}<span class="live-sub">${p.roomId}</span>${statusChip}</div>
               <div class="live-metric live-hide-sm">剩 ${p.handLen} 張</div>
               <div class="live-metric live-hide-sm">${accuracyText(p)}</div>
               <div class="live-score">${Number(p.score) || 0} 分</div>
-            </div>`).join("") : `<div class="tiny" style="color:#cbd5e1">尚無參賽資料</div>`;
+            </div>`;
+        }).join("") : `<div class="tiny" style="color:#cbd5e1">尚無參賽資料</div>`;
       }
     }
 
@@ -2613,6 +4579,8 @@
       if (!me && status !== "ended") {
         stopTurnTimer();
         document.body.classList.remove("is-my-turn");
+        clearPlayPhase3Fx(true);
+        state.playTimelineSig = "";
         showBanner("ℹ️ 你已不在本桌名單中（可能剛清空重置或由教師移除），請重新加入。", "");
         openJoin(rid);
         return;
@@ -2624,6 +4592,8 @@
         state.lastSeenStartedAt = curStartedAt;
         state.myWrongLog[rid] = [];
         state.lastTimelineAddedId = null;
+        clearPlayPhase3Fx(true);
+        state.playTimelineSig = "";
         $("play-personal-feedback")?.classList.add("hidden");
         if (practiceState.open) {
           closePractice(false);
@@ -2667,6 +4637,9 @@
       if (status === "waiting") {
         stopTurnTimer();
         document.body.classList.remove("is-my-turn");
+        clearPlayPhase3Fx(true);
+        state.playTimelineSig = "";
+        $("play-precision-mode-badge")?.classList.add("hidden");
         $("play-timer-chip").classList.add("hidden");
         const list = getRoomPlayersList(rid);
         $("play-lobby-title").textContent = `⏳ 等待老師啟動本桌（目前已就位 ${list.length} ${cfg.mode === "team" ? "隊" : "人"}）`;
@@ -2680,6 +4653,9 @@
       if (status === "finished") {
         stopTurnTimer();
         document.body.classList.remove("is-my-turn");
+        clearPlayPhase3Fx(true);
+        state.playTimelineSig = "";
+        $("play-precision-mode-badge")?.classList.add("hidden");
         $("play-timer-chip").classList.add("hidden");
         const ranked = getRoomPlayersList(rid).sort(compareByRanking);
         const winnerP = g.winner && players[g.winner] ? players[g.winner] : ranked[0];
@@ -2706,8 +4682,12 @@
       const myHand = toArr(me.hand);
       const isMyTurn = isInTurnOrder && currentPid === pid && myHand.length > 0;
 
+      const isExactMode = cfg.precisionMode === "exact";
+      $("play-precision-mode-badge")?.classList.toggle("hidden", !isExactMode);
+
       if (state.selectedHandCard && !myHand.includes(state.selectedHandCard)) {
         state.selectedHandCard = null;
+        state.pendingSlotIdx = null;
       }
       if (isMyTurn && !state.selectedHandCard && myHand.length === 1) {
         state.selectedHandCard = myHand[0];
@@ -2715,17 +4695,30 @@
 
       // 三重輪到提醒（切入我的回合時觸發一次：自動關詳解彈窗＋邊框呼吸燈＋音效震動）
       const turnKey = `${curStartedAt}_${g.roundNum || 1}_${turnIndex}_${currentPid}`;
+      if (state.lastTurnKey && state.lastTurnKey !== turnKey) {
+        state.pendingSlotIdx = null;
+      }
+      const timelineSig = timeline.join(",");
+      if (state.playTimelineSig && state.playTimelineSig !== timelineSig) {
+        state.pendingSlotIdx = null;
+      }
+      state.playTimelineSig = timelineSig;
+      if (!isMyTurn || !state.selectedHandCard || state.pendingSlotIdx == null || state.pendingSlotIdx > timeline.length) {
+        state.pendingSlotIdx = null;
+      }
+
       document.body.classList.toggle("is-my-turn", isMyTurn);
       $("play-turn-alert-bar").classList.toggle("hidden", !isMyTurn);
       if (isMyTurn && (!state.wasMyTurn || state.lastTurnKey !== turnKey)) {
+        state.pendingSlotIdx = null;
         closeCardDetailModal();
         playTurnAlertSound(state.soundEnabled);
       }
       state.wasMyTurn = isMyTurn;
       state.lastTurnKey = turnKey;
 
-      // 倒數計時器
-      syncTurnTimer(cfg.turnSeconds, Number(g.turnStartedAt) || curStartedAt, isMyTurn, timeline, myHand);
+      // 倒數計時器（含伺服器時間校準＋方案 A 超時純跳過與同桌防卡死補跳）
+      syncTurnTimer(rid, cfg.turnSeconds, Number(g.turnStartedAt) || curStartedAt, isMyTurn, turnIndex, currentPid);
 
       // 單列橫向回合順序條（自動捲動聚焦目前出牌者）
       const clearedSet = new Set(toArr(g.roundCleared));
@@ -2774,29 +4767,100 @@
         lastBanner.classList.add("hidden");
       }
 
-      // 渲染置頂橫向時間線（可點任意已放置卡片看詳解；輪到且已選手牌顯示插槽）
+      // [PHASE 3] 錯題「正確區間」高亮（依最新時間線即時重算位置）與回饋微互動狀態
+      const nowMs = Date.now();
+      const rawHl = state.wrongGapHighlight;
+      if (rawHl && nowMs >= rawHl.expiresAt) {
+        state.wrongGapHighlight = null;
+      }
+      const activeWrongGap = (state.wrongGapHighlight && state.wrongGapHighlight.rid === rid && nowMs < state.wrongGapHighlight.expiresAt)
+        ? { ...state.wrongGapHighlight, gapIdx: findCorrectGapIndex(timeline, state.wrongGapHighlight.cardId, cfg.precisionMode) }
+        : null;
+      const activeAnswerFx = state.answerFx || null;
+
+      const tlShellEl = $("play-timeline-shell");
+      if (tlShellEl) {
+        tlShellEl.classList.toggle("fx-wrong-shake", activeAnswerFx?.type === "err");
+      }
+      const fbEl = $("play-personal-feedback");
+      if (fbEl) {
+        const fbVisible = !fbEl.classList.contains("hidden");
+        fbEl.classList.toggle("fx-correct-pop", fbVisible && activeAnswerFx?.type === "ok");
+        fbEl.classList.toggle("fx-wrong-shake", fbVisible && activeAnswerFx?.type === "err");
+      }
+
+      // 輪到自己：預先取得已選牌（供兩段式虛線預覽卡與確認列共用）
+      const curPlayerObj = currentPid ? players[currentPid] : null;
+      const previewEl = $("play-selected-preview");
+      const waitMinEl = $("play-wait-minimal");
+      const selCardObj = (isMyTurn && state.selectedHandCard) ? CARD_MAP[state.selectedHandCard] : null;
+
+      // 渲染置頂橫向時間線（可點任意已放置卡片看詳解；輪到且已選手牌顯示兩段式插槽）
       const tlEl = $("play-timeline");
-      const canInsert = isMyTurn && !!state.selectedHandCard && !state.submitting;
+      const canInsert = isMyTurn && !!selCardObj && !state.submitting;
+      const pendingIdx = (canInsert && state.pendingSlotIdx != null && state.pendingSlotIdx >= 0 && state.pendingSlotIdx <= timeline.length)
+        ? state.pendingSlotIdx
+        : null;
+
+      const renderGapMarkerHtml = hl => `
+        <div class="correct-gap-marker" data-gap-marker="1" role="status" aria-live="polite">
+          <span class="cg-badge">🎯 正確區間</span>
+          <div class="cg-date">${esc(hl.cardDateLabel)}</div>
+          <div class="cg-title">${esc(hl.cardTitle)}</div>
+        </div>`;
+
+      const renderSlotHtml = slotIdx => {
+        if (activeWrongGap && activeWrongGap.gapIdx === slotIdx && pendingIdx !== slotIdx) {
+          return renderGapMarkerHtml(activeWrongGap);
+        }
+        if (pendingIdx === slotIdx && selCardObj) {
+          return `
+            <div class="slot-preview-card" data-pending-preview="1">
+              <div class="slot-preview-top">
+                <span class="slot-preview-q">？年代待確認</span>
+                ${renderPrecisionBadgeHtml(selCardObj, isExactMode)}
+              </div>
+              <div class="slot-preview-title">${esc(getHandTitle(selCardObj))}</div>
+              <div class="tiny" style="color:#92400e;font-weight:700">${esc(selCardObj.tag)}</div>
+              <div class="slot-preview-actions">
+                <button type="button" class="btn-slot-confirm" data-confirm-slot="${slotIdx}" ${state.submitting ? "disabled" : ""}>✅ 確定放這裡</button>
+                <button type="button" class="btn-slot-cancel" data-cancel-slot="1" ${state.submitting ? "disabled" : ""}>✕</button>
+              </div>
+            </div>`;
+        }
+        const labelHtml = slotIdx === 0 ? "＋ 放最左<br>(較早)" : "＋ 放這裡";
+        return `<button type="button" class="slot-btn ${pendingIdx !== null ? "slot-dim" : ""}" data-slot="${slotIdx}">${labelHtml}</button>`;
+      };
+
       let tlHtml = "";
       if (canInsert) {
-        tlHtml += `<button type="button" class="slot-btn" data-slot="0">＋ 放最左<br>(較早)</button>`;
+        tlHtml += renderSlotHtml(0);
       }
       timeline.forEach((cid, idx) => {
         const c = CARD_MAP[cid];
         if (!c) return;
+        if (!canInsert && activeWrongGap && activeWrongGap.gapIdx === idx) {
+          tlHtml += renderGapMarkerHtml(activeWrongGap);
+        }
         const justAdded = cid === state.lastTimelineAddedId || cid === g.lastAction?.cardId;
+        const popOk = activeAnswerFx?.type === "ok" && activeAnswerFx.cardId === cid;
+        const isGapNeighbor = activeWrongGap && (idx === activeWrongGap.gapIdx - 1 || idx === activeWrongGap.gapIdx);
         tlHtml += `
-          <div class="tl-card clickable ${justAdded ? "just-added" : ""}" data-detail-idx="${idx}" title="點擊查看史實詳解">
+          <div class="tl-card clickable ${justAdded ? "just-added" : ""} ${popOk ? "fx-correct-pop" : ""} ${isGapNeighbor ? "gap-neighbor-highlight" : ""}" data-detail-idx="${idx}" title="點擊查看史實詳解">
             <div class="tl-year">${esc(c.dateLabel)}</div>
+            ${isExactMode ? `<div class="tl-card-precision-row">${renderPrecisionBadgeHtml(c, true)}</div>` : ""}
             <div class="tl-body">
               <div class="t-title">${esc(c.title)}</div>
               <div class="t-desc">${esc(c.desc)}</div>
             </div>
           </div>`;
         if (canInsert) {
-          tlHtml += `<button type="button" class="slot-btn" data-slot="${idx + 1}">＋ 放這裡</button>`;
+          tlHtml += renderSlotHtml(idx + 1);
         }
       });
+      if (!canInsert && activeWrongGap && activeWrongGap.gapIdx >= timeline.length) {
+        tlHtml += renderGapMarkerHtml(activeWrongGap);
+      }
       tlEl.innerHTML = tlHtml;
 
       tlEl.querySelectorAll("[data-detail-idx]").forEach(cardEl => {
@@ -2806,31 +4870,65 @@
       });
       tlEl.querySelectorAll("[data-slot]").forEach(slotBtn => {
         slotBtn.addEventListener("click", () => {
-          submitTurnPlacement(Number(slotBtn.dataset.slot), false);
+          if (!canInsert || state.submitting) return;
+          state.pendingSlotIdx = Number(slotBtn.dataset.slot);
+          state.shouldScrollPendingSlot = true;
+          renderPlayView();
+        });
+      });
+      tlEl.querySelectorAll("[data-confirm-slot]").forEach(confirmBtn => {
+        confirmBtn.addEventListener("click", () => {
+          if (state.submitting) return;
+          submitTurnPlacement(Number(confirmBtn.dataset.confirmSlot), false);
+        });
+      });
+      tlEl.querySelectorAll("[data-cancel-slot]").forEach(cancelBtn => {
+        cancelBtn.addEventListener("click", () => {
+          if (state.submitting) return;
+          state.pendingSlotIdx = null;
+          state.shouldScrollPendingSlot = false;
+          renderPlayView();
         });
       });
 
-      // 輪到自己：大字「已選手牌預覽區」；非自己回合：極簡待機提示
-      const curPlayerObj = currentPid ? players[currentPid] : null;
-      const previewEl = $("play-selected-preview");
-      const waitMinEl = $("play-wait-minimal");
-      const selCardObj = (isMyTurn && state.selectedHandCard) ? CARD_MAP[state.selectedHandCard] : null;
-
       if (selCardObj && previewEl) {
         previewEl.classList.remove("hidden");
+        const confirmBarHtml = pendingIdx !== null
+          ? `<div class="confirm-preview-bar">
+               <div class="tiny" style="color:#7c2d12;font-weight:800">📍 預覽位置：${esc(describeSlotNeighbors(timeline, pendingIdx))}</div>
+               <div class="confirm-preview-actions">
+                 <button type="button" class="btn-slot-confirm" id="btn-confirm-preview-bar" ${state.submitting ? "disabled" : ""}>✅ 確定放這裡</button>
+                 <button type="button" class="btn-slot-cancel" id="btn-cancel-preview-bar" ${state.submitting ? "disabled" : ""}>重新選位</button>
+               </div>
+             </div>`
+          : `<div class="tiny" style="margin-top:6px;color:#92400e;font-weight:800">⬆️ 請點選上方時間線的虛線插槽，先預覽確認再送出</div>`;
+
         previewEl.innerHTML = `
           <div class="scp-top">
-            <div>
-              <span class="pill amber" style="margin-right:6px">✅ 已選手牌</span>
+            <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+              <span class="pill amber">✅ 已選手牌</span>
               <span class="pill">${esc(selCardObj.tag)}</span>
+              ${renderPrecisionBadgeHtml(selCardObj, isExactMode)}
             </div>
             <button type="button" class="btn btn-subtle btn-sm" id="btn-clear-selected-card">換一張牌</button>
           </div>
           <div class="scp-title">${esc(getHandTitle(selCardObj))}</div>
           <div class="scp-hint">${esc(getHandHint(selCardObj))}</div>
-          <div class="tiny" style="margin-top:6px;color:#92400e;font-weight:800">⬆️ 請點選上方時間線的虛線插槽放置此卡</div>`;
+          ${confirmBarHtml}`;
         $("btn-clear-selected-card")?.addEventListener("click", () => {
           state.selectedHandCard = null;
+          state.pendingSlotIdx = null;
+          state.shouldScrollPendingSlot = false;
+          renderPlayView();
+        });
+        $("btn-confirm-preview-bar")?.addEventListener("click", () => {
+          if (state.submitting || state.pendingSlotIdx == null) return;
+          submitTurnPlacement(state.pendingSlotIdx, false);
+        });
+        $("btn-cancel-preview-bar")?.addEventListener("click", () => {
+          if (state.submitting) return;
+          state.pendingSlotIdx = null;
+          state.shouldScrollPendingSlot = false;
           renderPlayView();
         });
       } else if (previewEl) {
@@ -2855,16 +4953,24 @@
       } else if (isLateSpectator) {
         statusTitle.textContent = "👀 本局觀賽中（將於下一局正式上場）";
       } else if (isMyTurn) {
-        statusTitle.textContent = selCardObj
-          ? "🃏 你的手牌（可點擊切換要出的牌）"
-          : "🎯 輪到你出牌！請先點選下方一張手牌";
+        if (pendingIdx !== null) {
+          statusTitle.textContent = "👀 請確認上方虛線預覽位置（可點其他插槽重選）";
+        } else {
+          statusTitle.textContent = selCardObj
+            ? "🃏 你的手牌（可點擊切換要出的牌）"
+            : "🎯 輪到你出牌！請先點選下方一張手牌";
+        }
       } else if (myHand.length === 0) {
         statusTitle.textContent = "🎉 本輪手牌已清空";
       } else {
         statusTitle.textContent = "🃏 我的手牌（待機預覽）";
       }
 
-      $("play-hand-tip")?.classList.toggle("hidden", !isMyTurn);
+      const handTipEl = $("play-hand-tip");
+      if (handTipEl) {
+        handTipEl.classList.toggle("hidden", !isMyTurn);
+        handTipEl.textContent = `輪到你時：先點下方手牌 → 再點上方虛線位置展開預覽 → 最後按「✅ 確定放這裡」送出（放錯棄牌補抽 1 張）${isExactMode ? "｜進階版會依徽章比對月份／日期。" : "。"}`;
+      }
       $("play-hand-count-pill").textContent = `剩餘 ${myHand.length} 張`;
       const handEl = $("play-hand");
       handEl.classList.toggle("hand-wrap-dimmed", !isMyTurn);
@@ -2874,8 +4980,11 @@
         const sel = isMyTurn && state.selectedHandCard === cid;
         return `
           <button type="button" class="hand-card ${sel ? "selected" : ""}" data-cid="${cid}" ${!isMyTurn || state.submitting ? "disabled" : ""}>
-            <div style="display:flex;justify-content:space-between;align-items:center;gap:4px;margin-bottom:4px">
-              <span class="pill" style="font-size:0.72rem">${esc(c.tag)}</span>
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:4px;flex-wrap:wrap;margin-bottom:4px">
+              <div style="display:flex;align-items:center;gap:4px;flex-wrap:wrap">
+                <span class="pill" style="font-size:0.72rem">${esc(c.tag)}</span>
+                ${renderPrecisionBadgeHtml(c, isExactMode)}
+              </div>
               ${sel ? `<span class="pill ok" style="font-size:0.7rem">已選取</span>` : ""}
             </div>
             <div class="hc-title">${esc(getHandTitle(c))}</div>
@@ -2887,12 +4996,167 @@
         btn.addEventListener("click", () => {
           if (!isMyTurn || state.submitting) return;
           state.selectedHandCard = state.selectedHandCard === btn.dataset.cid ? null : btn.dataset.cid;
+          state.pendingSlotIdx = null;
+          state.shouldScrollPendingSlot = false;
           renderPlayView();
         });
       });
+
+      // [PHASE 3] 一次性水平自動捲動（捲動後立刻歸零旗標，避免 Firebase 同步拉扯捲軸）
+      if (state.shouldScrollPendingSlot) {
+        state.shouldScrollPendingSlot = false;
+        const target = tlEl.querySelector('[data-pending-preview="1"]');
+        if (target) { try { target.scrollIntoView({ inline: "center", block: "nearest", behavior: "smooth" }); } catch {} }
+      } else if (state.shouldScrollWrongGap) {
+        state.shouldScrollWrongGap = false;
+        const target = tlEl.querySelector('[data-gap-marker="1"]');
+        if (target) { try { target.scrollIntoView({ inline: "center", block: "nearest", behavior: "smooth" }); } catch {} }
+      } else if (state.shouldScrollJustAdded) {
+        state.shouldScrollJustAdded = false;
+        const target = tlEl.querySelector(".tl-card.fx-correct-pop") || tlEl.querySelector(".tl-card.just-added");
+        if (target) { try { target.scrollIntoView({ inline: "center", block: "nearest", behavior: "smooth" }); } catch {} }
+      }
     }
 
-    function syncTurnTimer(turnSeconds, turnStartedAt, isMyTurn, timeline, myHand) {
+    async function skipTurnTransaction(rid, opts = {}) {
+      if (!db || !rid) return { committed: false, reason: "no_db" };
+      const {
+        reason = "timeout",        // 'timeout' | 'teacher'
+        isBackup = false,
+        expectedTurnIndex = null,
+        expectedTurnStartedAt = null,
+        expectedPid = null
+      } = opts;
+
+      const roomSnap = getRoomData(rid);
+      if (roomSnap.status !== "playing") return { committed: false, reason: "not_playing" };
+
+      const gameRef = db.ref(`rooms/${rid}/game`);
+      let txOutcome = null;
+
+      try {
+        const result = await gameRef.transaction(curGame => {
+          txOutcome = null;
+          if (!curGame) return;
+          const order = toArr(curGame.turnOrder);
+          if (order.length === 0) return;
+
+          const curIdx = Number(curGame.turnIndex) || 0;
+          const curTurnStartedAt = Number(curGame.turnStartedAt) || Number(curGame.startedAt) || 0;
+          const curPid = order[curIdx] || null;
+
+          if (expectedTurnIndex !== null && curIdx !== expectedTurnIndex) return;
+          if (expectedTurnStartedAt !== null && curTurnStartedAt !== expectedTurnStartedAt) return;
+          if (expectedPid && curPid !== expectedPid) return;
+
+          const playersMap = getRoomData(rid).players || {};
+          const skippedPlayer = curPid ? playersMap[curPid] : null;
+          const skippedLabel = skippedPlayer ? formatPlayerLabel(skippedPlayer) : "該玩家";
+          const now = serverNow();
+
+          let nextOrder = order.slice();
+          let nextIdx = curIdx + 1;
+          let nextRoundNum = Number(curGame.roundNum) || 1;
+          let nextIsTiebreak = !!curGame.isTiebreak;
+          let nextRoundCleared = toArr(curGame.roundCleared);
+          const nextDeck = toArr(curGame.deck);
+          const nextDiscard = toArr(curGame.discard);
+          let winnerId = curGame.winner || "";
+          let postStatus = null;
+          const tiebreakDeals = [];
+
+          let actionText = reason === "teacher"
+            ? `⏭ 老師已跳過 ${skippedLabel} 的本回合（保留手牌）。`
+            : `⏱ ${skippedLabel} 思考超時，保留手牌並跳過本回合${isBackup ? "（系統自動交棒）" : ""}。`;
+
+          if (nextIdx >= nextOrder.length) {
+            if (nextRoundCleared.length === 1) {
+              postStatus = "finished";
+              winnerId = nextRoundCleared[0];
+              actionText += ` 🏆 ${formatPlayerLabel(playersMap[winnerId] || {})} 率先清空手牌奪冠！`;
+            } else if (nextRoundCleared.length >= 2) {
+              let enough = true;
+              for (const tid of nextRoundCleared) {
+                const d = drawOneCard(nextDeck, nextDiscard, null);
+                if (!d.cardId) { enough = false; break; }
+                tiebreakDeals.push({ tid, cardId: d.cardId });
+              }
+              if (enough) {
+                nextOrder = nextRoundCleared.slice();
+                nextIdx = 0;
+                nextRoundNum += 1;
+                nextIsTiebreak = true;
+                nextRoundCleared = [];
+                actionText += ` 🔥 ${tiebreakDeals.length} 位同輪清空手牌，進入平手單挑加賽（各加發 1 張）！`;
+              } else {
+                postStatus = "finished";
+                const tiedPlayers = nextRoundCleared.map(id => ({ id, ...(playersMap[id] || {}) })).sort(compareByRanking);
+                winnerId = tiedPlayers[0]?.id || nextRoundCleared[0];
+                actionText += " 🏁 牌庫不足以加賽，依分數→正確率→耗時判定冠軍！";
+              }
+            } else {
+              nextIdx = 0;
+              nextRoundNum += 1;
+            }
+          }
+
+          txOutcome = { skippedPid: curPid, skippedLabel, postStatus, tiebreakDeals };
+
+          return {
+            ...curGame,
+            timeline: toArr(curGame.timeline),
+            deck: nextDeck,
+            discard: nextDiscard,
+            turnOrder: nextOrder,
+            turnIndex: nextIdx,
+            roundNum: nextRoundNum,
+            isTiebreak: nextIsTiebreak,
+            roundCleared: nextRoundCleared,
+            startedAt: Number(curGame.startedAt) || now,
+            turnStartedAt: now,
+            winner: winnerId,
+            lastAction: { text: actionText, ok: false, cardId: "", at: now }
+          };
+        });
+
+        if (!result.committed || !txOutcome) {
+          return { committed: false, reason: "aborted" };
+        }
+
+        // 若因跳過觸發本局結算或平手單挑加賽，接續寫入桌次狀態／加賽手牌
+        const postUpdates = {};
+        if (txOutcome.postStatus === "finished") {
+          postUpdates[`rooms/${rid}/status`] = "finished";
+        }
+        if (txOutcome.tiebreakDeals.length > 0) {
+          txOutcome.tiebreakDeals.forEach(item => {
+            postUpdates[`rooms/${rid}/players/${item.tid}/hand`] = [item.cardId];
+          });
+        }
+        if (Object.keys(postUpdates).length > 0) {
+          await db.ref().update(postUpdates);
+        }
+
+        // 若為當事人本機觸發超時，清除選牌並顯示個人柔和提示
+        if (reason === "timeout" && !isBackup && state.myRoomId === rid && state.myPlayerId === txOutcome.skippedPid) {
+          state.selectedHandCard = null;
+          state.pendingSlotIdx = null;
+          state.shouldScrollPendingSlot = false;
+          const fb = $("play-personal-feedback");
+          if (fb) {
+            fb.className = "feedback-box err";
+            fb.innerHTML = `<strong>⏱ 思考超時！</strong>本回合已自動跳過並<strong>保留你的手牌</strong>（不扣分、不補牌），輪到下一位玩家。`;
+          }
+        }
+
+        return { committed: true, ...txOutcome };
+      } catch (err) {
+        console.error("[skipTurnTransaction]", err);
+        return { committed: false, reason: "error", error: err };
+      }
+    }
+
+    function syncTurnTimer(rid, turnSeconds, turnStartedAt, isMyTurn, turnIndex, currentPid) {
       stopTurnTimer();
       const chip = $("play-timer-chip");
       const alertTimer = $("play-turn-alert-timer");
@@ -2903,17 +5167,40 @@
       }
       chip.classList.remove("hidden");
 
+      const skipKey = `${rid}_${turnIndex}_${turnStartedAt}_${currentPid || ""}`;
       const tick = () => {
-        const elapsed = Date.now() - turnStartedAt;
-        const rem = Math.max(0, Math.ceil((turnSeconds * 1000 - elapsed) / 1000));
+        const elapsedMs = Math.max(0, serverNow() - turnStartedAt);
+        const remMs = turnSeconds * 1000 - elapsedMs;
+        const rem = Math.max(0, Math.ceil(remMs / 1000));
         chip.textContent = `⏱ ${rem}s`;
         chip.classList.toggle("urgent", rem <= 5);
         if (alertTimer) alertTimer.textContent = isMyTurn ? `剩 ${rem} 秒` : "";
-        if (rem <= 0 && isMyTurn && !state.submitting && myHand.length > 0) {
+
+        // 方案 A：超時純跳過（保留手牌、不加減分）
+        if (remMs <= 0 && isMyTurn && !state.submitting && state.lastAutoSkipKey !== skipKey) {
+          state.lastAutoSkipKey = skipKey;
           stopTurnTimer();
-          if (!state.selectedHandCard) state.selectedHandCard = myHand[0];
-          const randomSlot = Math.floor(Math.random() * (timeline.length + 1));
-          submitTurnPlacement(randomSlot, true);
+          skipTurnTransaction(rid, {
+            reason: "timeout",
+            isBackup: false,
+            expectedTurnIndex: turnIndex,
+            expectedTurnStartedAt: turnStartedAt,
+            expectedPid: currentPid
+          });
+        } else if (remMs <= -2500 && !isMyTurn && !state.submitting && currentPid && state.lastAutoSkipKey !== skipKey) {
+          // 防卡死機制：當事人平板鎖屏／斷線超時 2.5 秒後，由同桌在線玩家以原子交易接手補跳
+          state.lastAutoSkipKey = skipKey;
+          const jitter = 120 + Math.floor(Math.random() * 480);
+          setTimeout(() => {
+            if (state.sleeping || state.currentView !== "play" || state.myRoomId !== rid) return;
+            skipTurnTransaction(rid, {
+              reason: "timeout",
+              isBackup: true,
+              expectedTurnIndex: turnIndex,
+              expectedTurnStartedAt: turnStartedAt,
+              expectedPid: currentPid
+            });
+          }, jitter);
         }
       };
       tick();
@@ -2943,7 +5230,15 @@
       state.submitting = true;
       stopTurnTimer();
 
+      const fb = $("play-personal-feedback");
+      const prevFbClass = fb ? fb.className : "feedback-box hidden";
+      const prevFbHtml = fb ? fb.innerHTML : "";
+      const prevLastTimelineAddedId = state.lastTimelineAddedId;
+      const prevWrongLogLen = (state.myWrongLog[rid] || []).length;
+      let submitFailed = false;
+
       try {
+        clearPlayPhase3Fx(true);
         const timeline = toArr(g.timeline);
         const deck = toArr(g.deck);
         const discard = toArr(g.discard);
@@ -2962,16 +5257,26 @@
         let deckExhaustedFinish = false;
         let reshuffledNote = "";
 
-        const fb = $("play-personal-feedback");
-
         if (ok) {
           nextTimeline.push(cid);
           nextTimeline = sortByTimeline(nextTimeline);
           nextScore += 10;
           nextCorrect += 1;
           state.lastTimelineAddedId = cid;
+          state.answerFx = { type: "ok", cardId: cid, at: Date.now() };
+          state.shouldScrollJustAdded = true;
+          try { if (navigator.vibrate) navigator.vibrate(45); } catch {}
+          playAnswerFeedbackSound(true, state.soundEnabled);
+          answerFxTimer = setTimeout(() => {
+            answerFxTimer = null;
+            state.answerFx = null;
+            $("play-personal-feedback")?.classList.remove("fx-correct-pop");
+            document.querySelectorAll("#play-timeline .tl-card.fx-correct-pop").forEach(el => {
+              el.classList.remove("fx-correct-pop");
+            });
+          }, 1200);
           if (fb) {
-            fb.className = "feedback-box ok";
+            fb.className = "feedback-box ok fx-correct-pop";
             fb.innerHTML = `<strong>✅ 答對 +10 分！</strong>「${esc(card.title)}」發生於 <strong>${esc(card.dateLabel)}</strong>。${esc(card.desc)}`;
           }
         } else {
@@ -2989,15 +5294,40 @@
             deckExhaustedFinish = true;
           }
 
+          if (!isTimeout) {
+            state.wrongGapHighlight = {
+              rid,
+              cardId: cid,
+              cardTitle: card.title,
+              cardDateLabel: card.dateLabel,
+              expiresAt: Date.now() + 2000
+            };
+            state.shouldScrollWrongGap = true;
+            state.answerFx = { type: "err", cardId: cid, at: Date.now() };
+            playAnswerFeedbackSound(false, state.soundEnabled);
+            wrongHighlightTimer = setTimeout(() => {
+              wrongHighlightTimer = null;
+              state.wrongGapHighlight = null;
+              if (state.currentView === "play") renderPlayView();
+            }, 2000);
+            answerFxTimer = setTimeout(() => {
+              answerFxTimer = null;
+              state.answerFx = null;
+              $("play-timeline-shell")?.classList.remove("fx-wrong-shake");
+              $("play-personal-feedback")?.classList.remove("fx-wrong-shake");
+            }, 650);
+          }
+
           if (fb) {
-            fb.className = "feedback-box err";
+            fb.className = isTimeout ? "feedback-box err" : "feedback-box err fx-wrong-shake";
             fb.innerHTML = `<strong>${isTimeout ? "⏰ 思考超時！" : "❌ 放錯位置！"}</strong>「${esc(card.title)}」正確年代為 <strong>${esc(card.dateLabel)}</strong>（${esc(gapHint)}）。已棄牌並補抽 1 張${esc(reshuffledNote)}。`;
           }
         }
 
+        const nowTs = serverNow();
         if (nextHand.length === 0) {
           if (!roundCleared.includes(pid)) roundCleared.push(pid);
-          if (!nextFinishMs && g.startedAt) nextFinishMs = Math.max(1, Date.now() - Number(g.startedAt));
+          if (!nextFinishMs && g.startedAt) nextFinishMs = Math.max(1, nowTs - Number(g.startedAt));
         }
 
         const updates = {};
@@ -3006,7 +5336,7 @@
         updates[`rooms/${rid}/players/${pid}/correct`] = nextCorrect;
         updates[`rooms/${rid}/players/${pid}/wrong`] = nextWrong;
         updates[`rooms/${rid}/players/${pid}/finishMs`] = nextFinishMs;
-        updates[`rooms/${rid}/players/${pid}/lastSeen`] = Date.now();
+        updates[`rooms/${rid}/players/${pid}/lastSeen`] = nowTs;
 
         let nextStatus = "playing";
         let nextTurnOrder = turnOrder.slice();
@@ -3073,17 +5403,29 @@
         updates[`rooms/${rid}/game/roundNum`] = nextRoundNum;
         updates[`rooms/${rid}/game/isTiebreak`] = nextIsTiebreak;
         updates[`rooms/${rid}/game/roundCleared`] = nextRoundCleared;
-        updates[`rooms/${rid}/game/turnStartedAt`] = Date.now();
+        updates[`rooms/${rid}/game/turnStartedAt`] = nowTs;
         updates[`rooms/${rid}/game/winner`] = winnerId;
-        updates[`rooms/${rid}/game/lastAction`] = { text: actionText, ok, cardId: ok ? cid : "", at: Date.now() };
+        updates[`rooms/${rid}/game/lastAction`] = { text: actionText, ok, cardId: ok ? cid : "", at: nowTs };
 
         state.selectedHandCard = null;
         await db.ref().update(updates);
       } catch (err) {
+        submitFailed = true;
         console.error(err);
+        clearPlayPhase3Fx(true);
+        state.lastTimelineAddedId = prevLastTimelineAddedId;
+        if (state.myWrongLog[rid] && state.myWrongLog[rid].length > prevWrongLogLen) {
+          state.myWrongLog[rid].length = prevWrongLogLen;
+        }
+        state.selectedHandCard = cid;
+        if (fb) {
+          fb.className = prevFbClass;
+          fb.innerHTML = prevFbHtml;
+        }
         showBanner(`⚠️ 送出出牌失敗：${err.message}`, "err");
       } finally {
         state.submitting = false;
+        if (submitFailed && state.currentView === "play") renderPlayView();
       }
     }
 
@@ -3220,21 +5562,123 @@
     // [V2 PART 2] 教師總控台（四桌設定、踢除幽靈玩家、一鍵休眠、牌庫掃描與 CSV）
     // =========================================================================
     function switchTeacherTab(tab) {
-      const validTab = tab === "cards" ? "cards" : "rooms";
+      const validTab = ["rooms", "batch", "cards", "system"].includes(tab) ? tab : "rooms";
       state.teacherTab = validTab;
       document.querySelectorAll("#view-teacher .dock-btn").forEach(b => {
         b.classList.toggle("active", b.dataset.tab === validTab);
       });
       $("t-tab-rooms")?.classList.toggle("hidden", validTab !== "rooms");
+      $("t-tab-batch")?.classList.toggle("hidden", validTab !== "batch");
       $("t-tab-cards")?.classList.toggle("hidden", validTab !== "cards");
+      $("t-tab-system")?.classList.toggle("hidden", validTab !== "system");
       renderTeacherView();
+      window.scrollTo({ top: 0, behavior: "instant" });
     }
 
     function renderTeacherView() {
-      const anyEnded = ROOM_IDS.some(rid => getRoomData(rid).status === "ended");
-      $("teacher-wake-bar")?.classList.toggle("hidden", !anyEnded);
-      if (state.teacherTab === "rooms") renderTeacherRoomsTab();
-      else if (state.teacherTab === "cards") renderTeacherCardsTab();
+      updateStartAllBar();
+      const endedRooms = ROOM_IDS.filter(rid => getRoomData(rid).status === "ended");
+      const notice = $("teacher-sleep-notice");
+      if (notice) {
+        const showNotice = endedRooms.length > 0 && state.teacherTab !== "system";
+        notice.classList.toggle("hidden", !showNotice);
+        if (showNotice) {
+          const txt = $("teacher-sleep-notice-text");
+          if (txt) {
+            txt.textContent = endedRooms.length === ROOM_IDS.length
+              ? "🌙 四桌目前皆處於休眠狀態，開課前請先喚醒。"
+              : `🌙 ${endedRooms.join("、")} 目前處於休眠狀態。`;
+          }
+        }
+      }
+
+      if (state.teacherTab === "rooms") {
+        renderTeacherRoomsTab();
+        ensureTeacherLiveTimer();
+      } else {
+        stopTeacherLiveTimer();
+        if (state.teacherTab === "batch") renderTeacherBatchTab();
+        else if (state.teacherTab === "cards") renderTeacherCardsTab();
+        else if (state.teacherTab === "system") renderTeacherSystemTab();
+      }
+    }
+
+    function renderTeacherBatchTab() {
+      syncBatchConfigHighlights();
+      const ov = $("t-batch-overview");
+      if (!ov) return;
+      const stLabels = { waiting: "等待中", playing: "進行中", finished: "已結算", ended: "休眠中" };
+      ov.innerHTML = `
+        <table>
+          <thead>
+            <tr>
+              <th>桌次</th>
+              <th>狀態</th>
+              <th>賽制</th>
+              <th>手牌</th>
+              <th>倒數</th>
+              <th>精度</th>
+              <th>主題（張數）</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${ROOM_IDS.map(rid => {
+              const cfg = getRoomConfig(rid);
+              const room = getRoomData(rid);
+              const st = room.status || "waiting";
+              const cnt = deckByThemes(cfg.themeKeys).length;
+              return `
+                <tr>
+                  <td><strong>${rid}</strong></td>
+                  <td><span class="pill ${st === "playing" ? "ok" : (st === "ended" ? "err" : "amber")}">${stLabels[st] || st}</span></td>
+                  <td>${cfg.mode === "team" ? "小隊賽" : "個人賽"}</td>
+                  <td>${cfg.handSize} 張</td>
+                  <td>${cfg.turnSeconds > 0 ? cfg.turnSeconds + "s" : "不限時"}</td>
+                  <td>${cfg.precisionMode === "exact" ? "進階" : "一般"}</td>
+                  <td>${esc(summarizeThemes(cfg.themeKeys))}（${cnt}）</td>
+                </tr>`;
+            }).join("")}
+          </tbody>
+        </table>`;
+    }
+
+    function renderTeacherSystemTab() {
+      const clockPill = $("t-sys-clock-pill");
+      if (clockPill) {
+        if (state.serverOffsetReady) {
+          const ms = Math.round(state.serverTimeOffset);
+          const sign = ms >= 0 ? "+" : "";
+          clockPill.textContent = `✅ 伺服器校準 (${sign}${ms}ms)`;
+          clockPill.className = "pill ok";
+        } else {
+          clockPill.textContent = "⏱ 時間校準中…";
+          clockPill.className = "pill";
+        }
+      }
+      const grid = $("t-sys-rooms-grid");
+      const stLabels = { waiting: "等待中", playing: "進行中", finished: "已結算", ended: "休眠中" };
+      if (grid) {
+        grid.innerHTML = ROOM_IDS.map(rid => {
+          const room = getRoomData(rid);
+          const st = room.status || "waiting";
+          const cnt = getRoomPlayersList(rid).length;
+          return `
+            <div class="sys-room-item">
+              <div>
+                <strong>${rid}</strong>
+                <div class="tiny">在場 ${cnt} 席</div>
+              </div>
+              <span class="pill ${st === "playing" ? "ok" : (st === "ended" ? "err" : "amber")}">${stLabels[st] || st}</span>
+            </div>`;
+        }).join("");
+      }
+      const wakeDesc = $("t-sys-wake-desc");
+      if (wakeDesc) {
+        const endedCnt = ROOM_IDS.filter(rid => getRoomData(rid).status === "ended").length;
+        wakeDesc.textContent = endedCnt > 0
+          ? `目前有 ${endedCnt} 桌處於休眠狀態。喚醒後 T1～T4 將切回「等待加入」，開放學生掃碼入桌。`
+          : "目前四桌皆已喚醒在線。若要開啟新班級並清空名單，仍可直接點下方按鈕重置。";
+      }
     }
 
     function syncBatchConfigHighlights() {
@@ -3295,17 +5739,14 @@
         }
         await saveRoomThemes(rid, cur);
       }
-      showBanner(`✅ 已批次${allOn ? "關閉" : "開啟"}四桌主題：${THEMES[tk].short}`, "ok");
-      setTimeout(() => showBanner(""), 2200);
+      showToast(`✅ 已批次${allOn ? "關閉" : "開啟"}四桌主題：${THEMES[tk].short}`);
     }
 
     function renderTeacherRoomFocusBar() {
       const bar = $("t-room-focus-bar");
       if (!bar) return;
       const totalPlayers = ROOM_IDS.reduce((s, rid) => s + getRoomPlayersList(rid).length, 0);
-      const chips = [
-        `<button type="button" class="room-focus-chip ${state.teacherRoomFilter === "all" ? "active" : ""}" data-focus-room="all">全部四桌 (${totalPlayers})</button>`
-      ];
+      const chips = [];
       ROOM_IDS.forEach(rid => {
         const room = getRoomData(rid);
         const st = room.status || "waiting";
@@ -3315,18 +5756,45 @@
             <span class="room-focus-dot ${st}"></span>${rid} (${cnt})
           </button>`);
       });
+      chips.push(
+        `<button type="button" class="room-focus-chip ${state.teacherRoomFilter === "all" ? "active" : ""}" data-focus-room="all">全部 (${totalPlayers})</button>`
+      );
       bar.innerHTML = chips.join("");
       bar.querySelectorAll("[data-focus-room]").forEach(btn => {
         btn.addEventListener("click", () => {
           state.teacherRoomFilter = btn.dataset.focusRoom;
           renderTeacherRoomsTab();
+          ensureTeacherLiveTimer();
         });
       });
     }
 
+    async function skipTurnFromTeacher(rid) {
+      if (!db) return;
+      const room = getRoomData(rid);
+      if (room.status !== "playing" || !room.game) {
+        showToast(`${rid} 目前不在進行中`, "warn");
+        return;
+      }
+      const g = room.game;
+      const order = toArr(g.turnOrder);
+      const turnIndex = Number(g.turnIndex) || 0;
+      const currentPid = order[turnIndex] || null;
+      const res = await skipTurnTransaction(rid, {
+        reason: "teacher",
+        expectedTurnIndex: turnIndex,
+        expectedTurnStartedAt: Number(g.turnStartedAt) || Number(g.startedAt) || 0,
+        expectedPid: currentPid
+      });
+      if (res.committed) {
+        showToast(`⏭ ${rid} 已跳過「${res.skippedLabel}」本回合（保留手牌）`);
+      } else {
+        showToast(`ℹ️ ${rid} 回合已變動，請確認最新出牌者`, "warn");
+      }
+    }
+
     function renderTeacherRoomsTab() {
       renderTeacherRoomFocusBar();
-      syncBatchConfigHighlights();
       const grid = $("t-rooms-grid");
       if (!grid) return;
 
@@ -3339,94 +5807,148 @@
         const cfg = getRoomConfig(rid);
         const room = getRoomData(rid);
         const players = getRoomPlayersList(rid);
+        const playersMap = room.players || {};
         const totalCards = deckByThemes(cfg.themeKeys).length;
         const est = computeHandEstimate(totalCards, players.length, cfg.handSize);
         const st = room.status || "waiting";
-        const stLabel = { waiting: "等待中", playing: "進行中", finished: "已結算", ended: "已結束（休眠）" }[st] || st;
+        const stLabel = { waiting: "等待中", playing: "進行中", finished: "已結算", ended: "休眠中" }[st] || st;
         const isProjectingQr = Number(room.projectQr) > 0;
+        const g = room.game || {};
+        const turnOrder = toArr(g.turnOrder);
+        const turnIndex = Number(g.turnIndex) || 0;
+        const currentPid = st === "playing" ? (turnOrder[turnIndex] || null) : null;
+        const currentPlayer = currentPid ? playersMap[currentPid] : null;
+        const settingsOpen = !!state.teacherSettingsOpen[rid];
 
         const estText = players.length === 0
           ? `在場 0 席｜可用牌 ${est.usable} 張（已扣起點）→ 預設發 ${cfg.handSize} 張`
           : (est.level === "err"
-            ? `⛔ 牌數不足！在場 ${players.length} 席但僅剩 ${est.usable} 張（連每人 1 張都不夠），請加勾主題！`
+            ? `⛔ 牌數不足！在場 ${players.length} 席但僅剩 ${est.usable} 張，請展開本桌設定加勾主題！`
             : (est.level === "warn"
-              ? `⚠️ 在場 ${players.length} 席｜可用 ${est.usable} 張 → 開局將自動調降為每人 ${est.actual} 張`
+              ? `⚠️ 在場 ${players.length} 席｜可用 ${est.usable} 張 → 開局自動調降為每人 ${est.actual} 張`
               : `✅ 在場 ${players.length} 席｜可用 ${est.usable} 張 → 每人 ${est.actual} 張（備牌 ${est.spare} 張）`));
+
+        const settingsSummary = `${cfg.mode === "team" ? "小隊" : "個人"}｜${cfg.handSize}張｜${cfg.turnSeconds > 0 ? cfg.turnSeconds + "s" : "不限時"}｜${cfg.precisionMode === "exact" ? "月日" : "同年"}｜${cfg.themeKeys.length}主題`;
+
+        const liveZoneHtml = st === "playing"
+          ? `
+            <div class="live-turn-box ${g.isTiebreak ? "tie" : ""}">
+              <div class="live-turn-top">
+                <span class="pill ${g.isTiebreak ? "amber" : "ok"}">${g.isTiebreak ? `🔥 加賽 R${g.roundNum || 1}` : `第 ${g.roundNum || 1} 輪`}</span>
+                <span class="tiny" style="font-weight:700">軸上 ${toArr(g.timeline).length} 張｜牌庫 ${toArr(g.deck).length} 張</span>
+              </div>
+              <div class="live-turn-player">
+                <div style="font-size:0.94rem;font-weight:900;color:var(--pine-dark)">
+                  ▶ 目前輪到：${currentPlayer
+                    ? `<span class="pill squad-tag-${currentPlayer.squad}" style="margin-right:4px">${esc(SQUAD_NAMES[currentPlayer.squad])}</span>${esc(formatPlayerLabel(currentPlayer))}（剩 ${toArr(currentPlayer.hand).length} 張）`
+                    : `<span class="muted">等待同步…</span>`}
+                </div>
+                <span class="live-timer-badge" data-live-timer-room="${rid}">⏱ …</span>
+              </div>
+              <div class="live-emergency-row">
+                <button type="button" class="btn btn-amber btn-sm" data-act-skip="${rid}">⏭ 跳過回合</button>
+                ${currentPid ? `<button type="button" class="btn btn-danger btn-sm" data-kick-room="${rid}" data-kick-pid="${esc(currentPid)}">✕ 移出此人</button>` : ""}
+              </div>
+            </div>`
+          : `<div class="deck-est ${est.level}" style="margin-bottom:8px">${estText}</div>`;
 
         return `
           <div class="card" data-room-card="${rid}">
             <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:8px">
               <strong style="font-size:1.05rem;color:var(--pine-dark)">${rid}｜${esc(cfg.title)}</strong>
-              <span class="pill ${st === "playing" ? "ok" : (st === "ended" ? "err" : "amber")}">${stLabel}</span>
+              <span class="pill ${st === "playing" ? "ok" : (st === "ended" ? "err" : "amber")}">${stLabel}（${players.length} 席）</span>
             </div>
 
-            <div class="grid-2" style="gap:8px;margin-bottom:8px">
-              <div>
-                <label class="tiny">賽制模式</label>
-                <select data-cfg-mode="${rid}">
-                  <option value="solo" ${cfg.mode === "solo" ? "selected" : ""}>個人賽（每人一台）</option>
-                  <option value="team" ${cfg.mode === "team" ? "selected" : ""}>小隊賽（共用一台）</option>
-                </select>
-              </div>
-              <div>
-                <label class="tiny">預設手牌數</label>
-                <select data-cfg-hand="${rid}">
-                  ${[3, 4, 5].map(n => `<option value="${n}" ${cfg.handSize === n ? "selected" : ""}>${n} 張${n === 3 ? "（預設）" : ""}</option>`).join("")}
-                </select>
-              </div>
+            ${liveZoneHtml}
+
+            <div class="room-primary-actions">
+              <button type="button" class="btn btn-primary btn-sm" data-act-start="${rid}">${st === "playing" ? "▶ 重開本局" : "▶ 開始遊戲"}</button>
+              <button type="button" class="btn ${st === "playing" ? "btn-amber" : "btn-outline"} btn-sm" data-act-end="${rid}">⏹ 結束本局</button>
+              <button type="button" class="btn ${isProjectingQr ? "btn-amber" : "btn-subtle"} btn-sm" data-act-qr="${rid}">${isProjectingQr ? "📡 關投影 QR" : "📡 投影 QR"}</button>
             </div>
 
-            <div class="grid-2" style="gap:8px;margin-bottom:8px">
-              <div>
-                <label class="tiny">單回合倒數計時</label>
-                <select data-cfg-timer="${rid}">
-                  <option value="0" ${cfg.turnSeconds === 0 ? "selected" : ""}>關閉（不限時）</option>
-                  <option value="30" ${cfg.turnSeconds === 30 ? "selected" : ""}>30 秒</option>
-                  <option value="45" ${cfg.turnSeconds === 45 ? "selected" : ""}>45 秒</option>
-                  <option value="60" ${cfg.turnSeconds === 60 ? "selected" : ""}>60 秒</option>
-                </select>
-              </div>
-              <div>
-                <label class="tiny">日期判定精度</label>
-                <select data-cfg-precision="${rid}">
-                  <option value="year" ${cfg.precisionMode === "year" ? "selected" : ""}>一般版（同年皆對）</option>
-                  <option value="exact" ${cfg.precisionMode === "exact" ? "selected" : ""}>進階版（比對月日）</option>
-                </select>
-              </div>
-            </div>
-
-            <div style="margin-bottom:8px">
-              <label class="tiny">本桌題庫主題（複選）</label>
-              <div class="toggle-grid">
-                ${THEME_KEYS.map(k => {
-                  const on = cfg.themeKeys.includes(k);
-                  return `<button type="button" class="theme-toggle ${on ? "on" : ""}" data-cfg-theme="${rid}" data-tk="${k}">${esc(THEMES[k].short)} <span class="cnt">${countByTheme(k)}</span></button>`;
-                }).join("")}
-              </div>
-            </div>
-
-            <div class="deck-est ${est.level}">${estText}</div>
-
-            <div style="margin:8px 0">
-              <div class="tiny" style="font-weight:700;margin-bottom:4px">在場名單（點 ✕ 可踢除幽靈／離席玩家）：</div>
+            <div style="margin:8px 0 4px">
+              <div class="tiny" style="font-weight:700;margin-bottom:4px">在場名單（點 ✕ 可移除幽靈／離席玩家）：</div>
               <div class="player-chip-list">
-                ${players.length ? players.map(p => `
-                  <span class="player-kick-chip sq-border-${p.squad}">
-                    ${esc(formatPlayerLabel(p))}（${Number(p.score) || 0}分）
+                ${players.length ? players.map(p => {
+                  const isTurn = currentPid && p.id === currentPid;
+                  return `
+                  <span class="player-kick-chip sq-border-${p.squad} ${isTurn ? "is-turn" : ""}">
+                    ${isTurn ? "▶ " : ""}${esc(formatPlayerLabel(p))}（${Number(p.score) || 0}分）
                     <button type="button" class="kick-btn" data-kick-room="${rid}" data-kick-pid="${esc(p.id)}" title="移除此玩家">✕</button>
-                  </span>`).join("") : `<span class="tiny">尚無人加入</span>`}
+                  </span>`;
+                }).join("") : `<span class="tiny">尚無人加入</span>`}
               </div>
             </div>
 
-            <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px">
-              <button type="button" class="btn btn-primary btn-sm" data-act-start="${rid}">▶ 開始遊戲</button>
-              <button type="button" class="btn btn-amber btn-sm" data-act-end="${rid}">⏹ 結束本局</button>
-              <button type="button" class="btn btn-outline btn-sm" data-act-zero="${rid}">🔄 歸零重比</button>
-              <button type="button" class="btn btn-danger btn-sm" data-act-clear="${rid}">🗑 清空重置</button>
-              <button type="button" class="btn ${isProjectingQr ? "btn-amber" : "btn-subtle"} btn-sm" data-act-qr="${rid}">${isProjectingQr ? "📡 關閉投影 QR" : "📡 投影此桌 QR"}</button>
-            </div>
+            <details class="room-settings-details" data-room-settings="${rid}" ${settingsOpen ? "open" : ""}>
+              <summary>
+                <span>⚙️ 本桌設定</span>
+                <span class="room-settings-summary-meta">${esc(settingsSummary)}</span>
+                <span class="settings-chevron">▼</span>
+              </summary>
+              <div class="room-settings-body">
+                <div class="grid-2" style="gap:8px;margin-bottom:8px">
+                  <div>
+                    <label class="tiny">賽制模式</label>
+                    <select data-cfg-mode="${rid}">
+                      <option value="solo" ${cfg.mode === "solo" ? "selected" : ""}>個人賽（每人一台）</option>
+                      <option value="team" ${cfg.mode === "team" ? "selected" : ""}>小隊賽（共用一台）</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label class="tiny">預設手牌數</label>
+                    <select data-cfg-hand="${rid}">
+                      ${[3, 4, 5].map(n => `<option value="${n}" ${cfg.handSize === n ? "selected" : ""}>${n} 張${n === 3 ? "（預設）" : ""}</option>`).join("")}
+                    </select>
+                  </div>
+                </div>
+
+                <div class="grid-2" style="gap:8px;margin-bottom:8px">
+                  <div>
+                    <label class="tiny">單回合倒數計時</label>
+                    <select data-cfg-timer="${rid}">
+                      <option value="0" ${cfg.turnSeconds === 0 ? "selected" : ""}>關閉（不限時）</option>
+                      <option value="30" ${cfg.turnSeconds === 30 ? "selected" : ""}>30 秒</option>
+                      <option value="45" ${cfg.turnSeconds === 45 ? "selected" : ""}>45 秒</option>
+                      <option value="60" ${cfg.turnSeconds === 60 ? "selected" : ""}>60 秒</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label class="tiny">日期判定精度</label>
+                    <select data-cfg-precision="${rid}">
+                      <option value="year" ${cfg.precisionMode === "year" ? "selected" : ""}>一般版（同年皆對）</option>
+                      <option value="exact" ${cfg.precisionMode === "exact" ? "selected" : ""}>進階版（比對月日）</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div style="margin-bottom:8px">
+                  <label class="tiny">本桌題庫主題（複選）</label>
+                  <div class="toggle-grid">
+                    ${THEME_KEYS.map(k => {
+                      const on = cfg.themeKeys.includes(k);
+                      return `<button type="button" class="theme-toggle ${on ? "on" : ""}" data-cfg-theme="${rid}" data-tk="${k}">${esc(THEMES[k].short)} <span class="cnt">${countByTheme(k)}</span></button>`;
+                    }).join("")}
+                  </div>
+                </div>
+
+                <div class="deck-est ${est.level}" style="margin-bottom:10px">${estText}</div>
+
+                <div style="display:flex;gap:6px;flex-wrap:wrap">
+                  <button type="button" class="btn btn-outline btn-sm" data-act-zero="${rid}">🔄 歸零重比</button>
+                  <button type="button" class="btn btn-danger btn-sm" data-act-clear="${rid}">🗑 清空重置</button>
+                </div>
+              </div>
+            </details>
           </div>`;
       }).join("");
+
+      grid.querySelectorAll("[data-room-settings]").forEach(det => {
+        det.addEventListener("toggle", () => {
+          state.teacherSettingsOpen[det.dataset.roomSettings] = det.open;
+        });
+      });
 
       grid.querySelectorAll("[data-cfg-mode]").forEach(sel => {
         sel.addEventListener("change", () => updateRoomConfigField(sel.dataset.cfgMode, { mode: sel.value }));
@@ -3447,7 +5969,7 @@
           const cur = getRoomConfig(rid).themeKeys.slice();
           const idx = cur.indexOf(tk);
           if (idx >= 0) {
-            if (cur.length <= 1) return alert("至少須保留 1 個主題！");
+            if (cur.length <= 1) return showToast("⚠️ 至少須保留 1 個主題！", "warn");
             cur.splice(idx, 1);
           } else {
             cur.push(tk);
@@ -3460,11 +5982,14 @@
         btn.addEventListener("click", () => kickPlayer(btn.dataset.kickRoom, btn.dataset.kickPid));
       });
 
+      grid.querySelectorAll("[data-act-skip]").forEach(b => b.addEventListener("click", () => skipTurnFromTeacher(b.dataset.actSkip)));
       grid.querySelectorAll("[data-act-start]").forEach(b => b.addEventListener("click", () => startRoomGame(b.dataset.actStart)));
       grid.querySelectorAll("[data-act-end]").forEach(b => b.addEventListener("click", () => endRoomGame(b.dataset.actEnd)));
       grid.querySelectorAll("[data-act-zero]").forEach(b => b.addEventListener("click", () => resetScoresOnly(b.dataset.actZero)));
       grid.querySelectorAll("[data-act-clear]").forEach(b => b.addEventListener("click", () => clearRoomAll(b.dataset.actClear)));
       grid.querySelectorAll("[data-act-qr]").forEach(b => b.addEventListener("click", () => toggleProjectRoomQr(b.dataset.actQr)));
+
+      updateTeacherLiveTimers();
     }
 
     async function updateRoomConfigField(rid, patch) {
@@ -3493,8 +6018,7 @@
         for (const rid of ROOM_IDS) {
           await saveRoomThemes(rid, DEFAULT_ROOM_CONFIG[rid].themeKeys);
         }
-        showBanner("✅ 已恢復 T1～T4 各桌獨立預設主題。", "ok");
-        setTimeout(() => showBanner(""), 2500);
+        showToast("✅ 已恢復 T1～T4 各桌獨立預設主題");
         return;
       }
       const preset = THEME_PRESETS.find(p => p.key === presetKey);
@@ -3502,8 +6026,7 @@
       for (const rid of ROOM_IDS) {
         await saveRoomThemes(rid, preset.keys);
       }
-      showBanner(`✅ 已將四桌統一套用主題：${preset.label}`, "ok");
-      setTimeout(() => showBanner(""), 2500);
+      showToast(`✅ 四桌已套用主題：${preset.label}`);
     }
     window.applyAllRoomsPreset = applyAllRoomsPreset;
 
@@ -3517,8 +6040,7 @@
       });
       try {
         await db.ref().update(updates);
-        showBanner(`✅ 已將四桌統一套用：${labelText || JSON.stringify(patch)}`, "ok");
-        setTimeout(() => showBanner(""), 2500);
+        showToast(`✅ 四桌已套用：${labelText || JSON.stringify(patch)}`);
       } catch (err) {
         alert("批次套用設定失敗：" + err.message);
       }
@@ -3539,11 +6061,9 @@
       }
       try {
         await db.ref().update(updates);
-        showBanner(
-          isOn ? `已關閉教室投影畫面的 ${rid} QR 碼。` : `📡 已送出遙控指令：教室投影畫面將跳出 ${rid} 補掃 QR 碼！`,
-          "ok"
+        showToast(
+          isOn ? `已關閉投影畫面的 ${rid} QR 碼` : `📡 投影畫面已顯示 ${rid} 補掃 QR 碼`
         );
-        setTimeout(() => showBanner(""), 2600);
       } catch (err) {
         alert("遙控投影 QR 失敗（請確認新版 database.rules.json 已發佈）：" + err.message);
       }
@@ -3568,8 +6088,7 @@
       try {
         await db.ref().update(updates);
         state.homeSawActiveSession = true;
-        showBanner(clearPlayers ? "☀️ 已喚醒四桌並清空上堂名單，新班級可開始掃碼！" : "☀️ 已喚醒四桌為等待加入狀態。", "ok");
-        setTimeout(() => showBanner(""), 3000);
+        showToast(clearPlayers ? "☀️ 已喚醒四桌並清空名單，可開始掃碼！" : "☀️ 已喚醒四桌為等待加入狀態");
       } catch (err) {
         alert("喚醒四桌失敗：" + err.message);
       }
@@ -3599,7 +6118,7 @@
             if (nextIdx >= order.length) nextIdx = 0;
             updates[`rooms/${rid}/game/turnOrder`] = order;
             updates[`rooms/${rid}/game/turnIndex`] = nextIdx;
-            updates[`rooms/${rid}/game/turnStartedAt`] = Date.now();
+            updates[`rooms/${rid}/game/turnStartedAt`] = serverNow();
           }
         }
         const cleared = toArr(room.game.roundCleared).filter(x => x !== pid);
@@ -3608,6 +6127,7 @@
 
       try {
         await db.ref().update(updates);
+        showToast(`已從 ${rid} 移除「${formatPlayerLabel(p)}」`);
       } catch (err) {
         alert("移除失敗：" + err.message);
       }
@@ -3635,7 +6155,7 @@
 
       const startCard = pool.shift();
       const order = shuffle(players.map(p => p.id));
-      const now = Date.now();
+      const now = serverNow();
       const updates = {};
 
       // 「開始遊戲」保留累計總分，僅重發手牌並重設回合狀態
@@ -3668,10 +6188,171 @@
 
       try {
         await db.ref().update(updates);
-        showBanner(`✅ ${rid} 已開局（共 ${players.length} 席，每人發 ${est.actual} 張）。`, "ok");
-        setTimeout(() => showBanner(""), 3000);
+        showToast(`✅ ${rid} 已開局（${players.length} 席・每人 ${est.actual} 張）`);
       } catch (err) {
         alert("開局失敗：" + err.message);
+      }
+    }
+
+    function updateStartAllBar() {
+      const descEl = $("teacher-start-all-desc");
+      const btn = $("btn-start-all-rooms");
+      if (!descEl || !btn) return;
+
+      const ready = [];
+      const playing = [];
+      const ended = [];
+      let totalSeats = 0;
+
+      ROOM_IDS.forEach(rid => {
+        const room = getRoomData(rid);
+        const st = room.status || "waiting";
+        const cnt = getRoomPlayersList(rid).length;
+        if (st === "ended") {
+          ended.push(rid);
+          return;
+        }
+        if (cnt <= 0) return;
+        if (st === "playing") {
+          playing.push(rid);
+        } else {
+          ready.push(`${rid}(${cnt})`);
+          totalSeats += cnt;
+        }
+      });
+
+      const allSeats = ROOM_IDS.reduce((s, rid) => s + getRoomPlayersList(rid).length, 0);
+      if (ready.length > 0) {
+        const parts = [`待開 ${ready.join("、")}`];
+        if (playing.length) parts.push(`進行中 ${playing.length} 桌`);
+        parts.push(`共 ${allSeats} 席`);
+        descEl.textContent = parts.join("｜");
+        btn.disabled = false;
+        btn.textContent = `🚀 一鍵開賽 (${ready.length})`;
+      } else {
+        if (playing.length > 0) {
+          descEl.textContent = `進行中 ${playing.join("、")}｜共 ${allSeats} 席`;
+        } else if (ended.length === ROOM_IDS.length) {
+          descEl.textContent = "四桌休眠中（請至「🛠️ 系統」喚醒）";
+        } else {
+          descEl.textContent = "尚無待開賽桌次（請學生掃碼入桌）";
+        }
+        btn.disabled = true;
+        btn.textContent = "🚀 一鍵開賽";
+      }
+    }
+
+    async function startAllReadyRooms() {
+      if (!db) return;
+
+      const readyList = [];
+      const playingRooms = [];
+      const endedRooms = [];
+      const emptyRooms = [];
+      const errRooms = [];
+      const warnNotes = [];
+
+      ROOM_IDS.forEach(rid => {
+        const room = getRoomData(rid);
+        const st = room.status || "waiting";
+        const players = getRoomPlayersList(rid);
+        if (st === "ended") {
+          endedRooms.push(rid);
+          return;
+        }
+        if (players.length === 0) {
+          emptyRooms.push(rid);
+          return;
+        }
+        if (st === "playing") {
+          playingRooms.push(rid);
+          return;
+        }
+        const cfg = getRoomConfig(rid);
+        const pool = shuffle(deckByThemes(cfg.themeKeys));
+        const est = computeHandEstimate(pool.length, players.length, cfg.handSize);
+        if (est.level === "err" || est.actual < 1) {
+          errRooms.push(`${rid}（在場 ${players.length} 席、可用僅 ${est.usable} 張）`);
+          return;
+        }
+        if (est.level === "warn") {
+          warnNotes.push(`${rid} 自動調降為每人 ${est.actual} 張`);
+        }
+        readyList.push({ rid, players, pool, est });
+      });
+
+      if (readyList.length === 0) {
+        if (errRooms.length > 0) {
+          alert(`⛔ 以下桌次牌數不足，無法開賽：\n${errRooms.join("\n")}\n請加勾更多主題後再試！`);
+        } else if (playingRooms.length > 0) {
+          alert(`目前有人就位的桌次（${playingRooms.join("、")}）皆已在進行中！`);
+        } else if (endedRooms.length === ROOM_IDS.length) {
+          alert("目前四桌皆處於休眠狀態，請先點「☀️ 喚醒新課程」再讓學生掃碼入桌！");
+        } else {
+          alert("目前四桌都還沒有玩家加入，請先讓學生掃碼入桌！");
+        }
+        return;
+      }
+
+      const lines = [
+        `即將同時開賽（${readyList.length} 桌）：`,
+        ...readyList.map(x => `• ${x.rid}：${x.players.length} 席，每人發 ${x.est.actual} 張`)
+      ];
+      if (playingRooms.length) lines.push(`略過進行中：${playingRooms.join("、")}`);
+      if (endedRooms.length) lines.push(`略過休眠桌：${endedRooms.join("、")}`);
+      if (emptyRooms.length) lines.push(`略過空桌：${emptyRooms.join("、")}`);
+      if (errRooms.length) lines.push(`⚠️ 牌數不足略過：${errRooms.join("、")}`);
+      if (warnNotes.length) lines.push(`⚠️ 手牌調降：${warnNotes.join("、")}`);
+      lines.push("（將保留累計總分，僅重發本局手牌）確定一鍵開賽嗎？");
+
+      if (!confirm(lines.join("\n"))) return;
+
+      const now = serverNow();
+      const updates = {};
+
+      readyList.forEach(({ rid, players, pool, est }) => {
+        const startCard = pool.shift();
+        const order = shuffle(players.map(p => p.id));
+
+        order.forEach(pid => {
+          const hand = [];
+          for (let i = 0; i < est.actual; i++) {
+            if (pool.length) hand.push(pool.shift());
+          }
+          updates[`rooms/${rid}/players/${pid}/hand`] = hand;
+          updates[`rooms/${rid}/players/${pid}/finishMs`] = 0;
+        });
+
+        updates[`rooms/${rid}/status`] = "playing";
+        updates[`rooms/${rid}/endedAt`] = null;
+        updates[`rooms/${rid}/projectQr`] = 0;
+        updates[`rooms/${rid}/game`] = {
+          timeline: [startCard],
+          deck: pool,
+          discard: [],
+          turnOrder: order,
+          turnIndex: 0,
+          roundNum: 1,
+          isTiebreak: false,
+          roundCleared: [],
+          startedAt: now,
+          turnStartedAt: now,
+          winner: "",
+          lastAction: {
+            text: `🚀 比賽開始！起點牌：${CARD_MAP[startCard].title}（${CARD_MAP[startCard].dateLabel}）`,
+            ok: true,
+            cardId: startCard,
+            at: now
+          }
+        };
+      });
+
+      try {
+        await db.ref().update(updates);
+        const totalSeats = readyList.reduce((s, x) => s + x.players.length, 0);
+        showToast(`🚀 一鍵開賽完成：${readyList.map(x => x.rid).join("、")}（共 ${totalSeats} 席）`);
+      } catch (err) {
+        alert("一鍵開賽失敗：" + err.message);
       }
     }
 
@@ -3728,11 +6409,33 @@
       }
     }
 
-    async function sleepAllRooms() {
+    function openSleepConfirmModal() {
       if (!db) return;
-      if (!confirm("🛑 確定要「一鍵結束所有遊戲（休眠省流量）」嗎？\nT1～T4 將寫入 ended 狀態，學生端與投影端會自動中斷資料庫連線。")) return;
-      if (!confirm("再次確認：下課休眠後學生畫面將切換為「本次課程已結束」，是否執行？")) return;
-      const now = Date.now();
+      const statusEl = $("sleep-modal-rooms-status");
+      if (statusEl) {
+        const playingRooms = [];
+        let totalSeats = 0;
+        const chips = ROOM_IDS.map(rid => {
+          const room = getRoomData(rid);
+          const st = room.status || "waiting";
+          const cnt = getRoomPlayersList(rid).length;
+          totalSeats += cnt;
+          if (st === "playing") playingRooms.push(rid);
+          const lbl = { waiting: "等待", playing: "進行中", finished: "已結算", ended: "已休眠" }[st] || st;
+          return `<span class="pill ${st === "playing" ? "err" : (st === "ended" ? "" : "amber")}" style="margin:2px">${rid} ${lbl} (${cnt})</span>`;
+        }).join("");
+        const warnHtml = playingRooms.length
+          ? `<div style="color:#b91c1c;font-weight:800;font-size:0.84rem;margin-bottom:6px">⚠️ 注意：${playingRooms.join("、")} 目前仍在進行比賽中！</div>`
+          : `<div class="tiny" style="margin-bottom:6px">四桌合計目前共有 ${totalSeats} 筆在場紀錄。</div>`;
+        statusEl.innerHTML = warnHtml + `<div style="display:flex;flex-wrap:wrap;gap:4px">${chips}</div>`;
+      }
+      $("sleep-confirm-modal")?.classList.remove("hidden");
+    }
+
+    async function executeSleepAllRooms() {
+      if (!db) return;
+      closeSleepConfirmModal();
+      const now = serverNow();
       const updates = {};
       ROOM_IDS.forEach(rid => {
         updates[`rooms/${rid}/status`] = "ended";
@@ -3741,7 +6444,7 @@
       });
       try {
         await db.ref().update(updates);
-        showBanner("🌙 已啟動四桌休眠省流量模式（學生端與投影端已自動斷線）。", "ok");
+        showToast("🌙 已啟動四桌休眠省流量模式（學生與投影端已斷線）", "ok", 3500);
       } catch (err) {
         alert("寫入休眠狀態失敗：" + err.message);
       }
@@ -4169,6 +6872,110 @@
       renderHomeView();
     });
     $("btn-home-lock")?.addEventListener("click", lockTeacher);
+
+    // Phase 2: Wake Lock, Fullscreen, BGM, SFX, Podium & Shortcuts
+    $("home-wakelock-pill")?.addEventListener("click", () => {
+      phase2.wakeLockStatus = "idle";
+      ensureWakeLock();
+    });
+    $("btn-home-fullscreen")?.addEventListener("click", toggleFullscreen);
+    document.addEventListener("fullscreenchange", updateFullscreenUi);
+    document.addEventListener("webkitfullscreenchange", updateFullscreenUi);
+
+    $("btn-home-music")?.addEventListener("click", e => {
+      e.stopPropagation();
+      ensureAudioCtx();
+      phase2.bgm.popoverOpen = !phase2.bgm.popoverOpen;
+      updateBgmUi();
+    });
+    $("btn-music-close")?.addEventListener("click", closeBgmPopover);
+    $("btn-music-toggle")?.addEventListener("click", toggleBgmPlay);
+    $("btn-music-duck")?.addEventListener("click", toggleBgmDuck);
+    $("btn-music-mute")?.addEventListener("click", toggleBgmMute);
+    $("music-volume-slider")?.addEventListener("input", e => setBgmVolume(e.target.value));
+    $("btn-music-mood-chill")?.addEventListener("click", () => setBgmMood("chill"));
+    $("btn-music-mood-race")?.addEventListener("click", () => setBgmMood("race"));
+    $("music-sfx-toggle")?.addEventListener("change", e => {
+      phase2.bgm.sfxEnabled = !!e.target.checked;
+      saveBgmPrefs();
+      applyBgmGain(false);
+    });
+    document.addEventListener("click", e => {
+      if (!phase2.bgm.popoverOpen) return;
+      if (!e.target.closest("#home-music-wrap")) closeBgmPopover();
+    });
+
+    $("btn-home-podium")?.addEventListener("click", () => {
+      const anyPlaying = ROOM_IDS.some(rid => getRoomData(rid).status === "playing");
+      const anyFinished = ROOM_IDS.some(rid => getRoomData(rid).status === "finished");
+      const allSettled = !anyPlaying && anyFinished;
+      const settledKey = allSettled
+        ? ROOM_IDS.map(id => `${id}:${getRoomData(id).status}:${getRoomData(id).game?.endedAt || getRoomData(id).game?.startedAt || 0}`).join("|")
+        : "";
+      phase2.homePodiumOpen = !phase2.homePodiumOpen;
+      if (!phase2.homePodiumOpen && settledKey) {
+        phase2.homePodiumDismissedKey = settledKey;
+      } else if (phase2.homePodiumOpen && allSettled) {
+        playLiveSfx("podium");
+      }
+      cancelScheduledHomeRender();
+      renderHomeView();
+    });
+    $("btn-podium-close")?.addEventListener("click", () => {
+      const anyPlaying = ROOM_IDS.some(rid => getRoomData(rid).status === "playing");
+      const anyFinished = ROOM_IDS.some(rid => getRoomData(rid).status === "finished");
+      if (!anyPlaying && anyFinished) {
+        phase2.homePodiumDismissedKey = ROOM_IDS.map(id => `${id}:${getRoomData(id).status}:${getRoomData(id).game?.endedAt || getRoomData(id).game?.startedAt || 0}`).join("|");
+      }
+      phase2.homePodiumOpen = false;
+      cancelScheduledHomeRender();
+      renderHomeView();
+    });
+    $("btn-podium-mode-players")?.addEventListener("click", () => {
+      phase2.homePodiumMode = "players";
+      cancelScheduledHomeRender();
+      renderHomeView();
+    });
+    $("btn-podium-mode-squads")?.addEventListener("click", () => {
+      phase2.homePodiumMode = "squads";
+      cancelScheduledHomeRender();
+      renderHomeView();
+    });
+
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "visible" && WAKE_LOCK_VIEWS.has(state.currentView) && !state.sleeping) {
+        ensureWakeLock();
+      }
+    });
+    // Retry Wake Lock once on pointer interaction if browser blocked initial auto-request
+    document.addEventListener("pointerdown", () => {
+      if (WAKE_LOCK_VIEWS.has(state.currentView) && !state.sleeping && (phase2.wakeLockStatus === "error" || phase2.wakeLockStatus === "idle")) {
+        ensureWakeLock();
+      }
+    }, { passive: true });
+    document.addEventListener("keydown", e => {
+      if (state.currentView !== "home" || state.sleeping) return;
+      if (e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return;
+      const t = e.target;
+      const tag = t && t.tagName ? t.tagName.toUpperCase() : "";
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || (t && t.isContentEditable)) return;
+      const key = (e.key || "").toLowerCase();
+      if (key === "f") {
+        e.preventDefault();
+        toggleFullscreen();
+      } else if (key === "d") {
+        e.preventDefault();
+        toggleBgmDuck();
+      } else if (key === "m") {
+        e.preventDefault();
+        toggleBgmMute();
+      } else if (key === "escape" && phase2.bgm.popoverOpen) {
+        closeBgmPopover();
+      }
+    });
+    updateWakeLockUi();
+    updateFullscreenUi();
+    updateBgmUi();
     $("btn-home-wake-fresh")?.addEventListener("click", () => wakeAllRooms(true));
     $("btn-home-wake-keep")?.addEventListener("click", () => wakeAllRooms(false));
 
@@ -4209,7 +7016,12 @@
       location.href = getBaseUrl();
     });
 
-    $("btn-sleep-all-rooms")?.addEventListener("click", sleepAllRooms);
+    $("btn-start-all-rooms")?.addEventListener("click", startAllReadyRooms);
+    $("btn-sleep-all-rooms")?.addEventListener("click", openSleepConfirmModal);
+    $("btn-sleep-modal-cancel")?.addEventListener("click", closeSleepConfirmModal);
+    $("btn-sleep-modal-confirm")?.addEventListener("click", executeSleepAllRooms);
+    $("sleep-confirm-modal")?.addEventListener("click", e => { if (e.target.id === "sleep-confirm-modal") closeSleepConfirmModal(); });
+    $("btn-jump-system-wake")?.addEventListener("click", () => switchTeacherTab("system"));
     $("btn-teacher-wake-fresh")?.addEventListener("click", () => wakeAllRooms(true));
     $("btn-teacher-wake-keep")?.addEventListener("click", () => wakeAllRooms(false));
     document.querySelectorAll("#view-teacher .dock-btn").forEach(btn => {
