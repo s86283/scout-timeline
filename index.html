@@ -3584,7 +3584,11 @@
         if (node) node.classList.toggle("hidden", v !== name);
       });
       if (name !== "play" && typeof closePractice === "function") closePractice(false);
-      if (name !== "play") document.body.classList.remove("is-my-turn");
+      if (name !== "play") {
+        document.body.classList.remove("is-my-turn");
+        if (typeof clearPlayPhase3Fx === "function") clearPlayPhase3Fx(true);
+        state.playTimelineSig = "";
+      }
       window.scrollTo({ top: 0, behavior: "instant" });
     }
 
